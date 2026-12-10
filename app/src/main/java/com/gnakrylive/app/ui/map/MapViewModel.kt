@@ -70,6 +70,9 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     private val _state = MutableStateFlow(repo.cachedState())
     val state: StateFlow<LiveState> = _state.asStateFlow()
 
+    /** Mon quartier, relu à chaque ouverture de la carte (il peut changer depuis ⚙️). */
+    private val _quartier = MutableStateFlow(app.settings.quartier)
+
     /**
      * Mes signalements en file d'attente, affichés tout de suite sur la carte ;
      * sans position (courant), ils sont placés au centre du quartier déclaré.
@@ -124,8 +127,7 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Le courant dans mon quartier, affiché en tête du panneau « Courant ». */
-    val powerHere: StateFlow<PowerHere?> = _state.map { s ->
-        val raw = app.settings.quartier
+    val powerHere: StateFlow<PowerHere?> = combine(_state, _quartier) { s, raw ->
         // Clé serveur = id du référentiel, ou texte déclaré par les anciennes versions.
         app.quartiers.resolve(raw)?.let { q -> PowerHere(q.nom, s.power[q.id] ?: raw?.let { s.power[it] }) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -164,6 +166,7 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Rafraîchit l'état toutes les 2 min tant que l'écran est visible (≈ 3 Ko par appel). */
     fun startRefreshing() {
+        _quartier.value = app.settings.quartier
         if (refreshJob?.isActive == true) return
         refreshJob = viewModelScope.launch {
             while (isActive) {
@@ -238,11 +241,10 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     internal var readCell: () -> com.gnakrylive.app.network.CellSnapshot? = { CellReader(app).read() }
     internal var onCellular: () -> Boolean = ::isCellular
 
-    val quartierName: String? = app.settings.quartier?.let { raw -> app.quartiers.resolve(raw)?.nom ?: raw }
+    val quartierName: String? get() = _quartier.value?.let { raw -> app.quartiers.resolve(raw)?.nom ?: raw }
 
     /** Réseau de mon quartier sur 7 jours, meilleur opérateur en premier. */
-    val networkHere: StateFlow<List<com.gnakrylive.app.domain.OperatorScore>> = _state.map { s ->
-        val raw = app.settings.quartier
+    val networkHere: StateFlow<List<com.gnakrylive.app.domain.OperatorScore>> = combine(_state, _quartier) { s, raw ->
         com.gnakrylive.app.domain.NetworkQuality.forQuartier(s, listOf(app.quartiers.resolve(raw)?.id, raw))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
