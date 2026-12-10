@@ -53,10 +53,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gnakrylive.app.R
 import com.gnakrylive.app.domain.Layer
 import com.gnakrylive.app.domain.LiveReport
+import com.gnakrylive.app.domain.NetworkQuality
+import com.gnakrylive.app.domain.Verdict
 import com.gnakrylive.app.domain.ReportType
 import com.gnakrylive.app.map.MapLayers
 import com.gnakrylive.app.map.OsmMap
 import com.gnakrylive.app.ui.theme.Green
+import com.gnakrylive.app.ui.theme.Orange
 import com.gnakrylive.app.ui.theme.Red
 
 @Composable
@@ -225,20 +228,67 @@ private fun ReportButtons(types: List<ReportType>, reporting: ReportType?, onRep
 
 @Composable
 private fun NetworkPanel(speed: SpeedUi, vm: MapViewModel) {
-    val unavailable = stringResource(R.string.speedtest_unavailable)
-    val format = stringResource(R.string.speedtest_result)
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val scores by vm.networkHere.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        vm.quartierName?.let {
+            Text(stringResource(R.string.network_here_title, it), style = MaterialTheme.typography.titleSmall)
+        }
+        if (scores.isEmpty()) {
+            Text("❔ " + stringResource(R.string.network_here_empty), modifier = Modifier.testTag("network-empty"))
+        }
+        // Les 3 premiers suffisent (Orange, MTN, Cellcom…) ; le meilleur en premier.
+        scores.take(3).forEach { s ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().testTag("operator-${s.operator}")) {
+                Text(s.operator, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(NetworkQuality.bars(s.level), color = verdictColor(NetworkQuality.verdict(s.level)), fontSize = 18.sp)
+                Text(
+                    " " + stringResource(verdictLabel(NetworkQuality.verdict(s.level))) +
+                        (s.medianKbps?.let { " · " + NetworkQuality.formatKbps(it) } ?: ""),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
         Button(
-            onClick = { vm.runSpeedTest({ op, tech, kbps -> String.format(format, op, tech, kbps) }, unavailable) },
+            onClick = vm::runSpeedTest,
             enabled = !speed.running,
-            modifier = Modifier.fillMaxWidth().height(72.dp),
+            modifier = Modifier.fillMaxWidth().height(72.dp).testTag("speedtest"),
             shape = RoundedCornerShape(16.dp),
         ) {
             Text(if (speed.running) stringResource(R.string.speedtest_running) else "📶 " + stringResource(R.string.speedtest_button))
         }
-        speed.text?.let { Text(it, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
-        // TODO(MVP) : note de chaque opérateur dans le quartier sur 7 jours (state.network).
+        speed.outcome?.let { o ->
+            Text(speedText(o), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("speedtest-result"))
+        }
     }
+}
+
+@Composable
+private fun speedText(o: SpeedOutcome): String = when (o) {
+    SpeedOutcome.Unavailable -> stringResource(R.string.speedtest_unavailable)
+    is SpeedOutcome.TooSoon -> "⏳ " + stringResource(R.string.speedtest_too_soon, o.waitMinutes)
+    is SpeedOutcome.Done -> {
+        val speed = NetworkQuality.formatKbps(o.kbps) + " — " + stringResource(speedLabel(NetworkQuality.speedVerdict(o.kbps)))
+        if (o.wifi) stringResource(R.string.speedtest_wifi, speed)
+        else stringResource(R.string.speedtest_result, o.operator ?: "?", o.tech ?: "?", speed)
+    }
+}
+
+private fun verdictLabel(v: Verdict) = when (v) {
+    Verdict.GOOD -> R.string.verdict_good
+    Verdict.OK -> R.string.verdict_ok
+    Verdict.POOR -> R.string.verdict_poor
+}
+
+private fun speedLabel(v: Verdict) = when (v) {
+    Verdict.GOOD -> R.string.speed_good
+    Verdict.OK -> R.string.speed_ok
+    Verdict.POOR -> R.string.speed_poor
+}
+
+private fun verdictColor(v: Verdict) = when (v) {
+    Verdict.GOOD -> Green
+    Verdict.OK -> Orange
+    Verdict.POOR -> Red
 }
 
 /** « 💡 Courant revenu à Madina depuis 14:05 » : l'état de mon quartier d'un coup d'œil. */
