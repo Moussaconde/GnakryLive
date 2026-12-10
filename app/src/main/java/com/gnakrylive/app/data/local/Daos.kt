@@ -22,6 +22,14 @@ interface OutboxDao {
     @Query("SELECT COUNT(*) FROM pending_reports")
     fun pendingCount(): Flow<Int>
 
+    /** Mes signalements pas encore envoyés : affichés tout de suite sur la carte. */
+    @Query("SELECT * FROM pending_reports ORDER BY reportedAt")
+    fun pendingReports(): Flow<List<PendingReport>>
+
+    /** Heure du dernier signalement de ce type encore en file (anti double appui). */
+    @Query("SELECT MAX(reportedAt) FROM pending_reports WHERE type = :type")
+    suspend fun lastReportedAt(type: String): Long?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun addVote(v: PendingVote)
 

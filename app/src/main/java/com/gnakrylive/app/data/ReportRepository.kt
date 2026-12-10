@@ -25,8 +25,15 @@ class ReportRepository(
     private val settings = Settings(context)
 
     val pendingCount = db.outbox().pendingCount()
+    val pendingReports = db.outbox().pendingReports()
 
-    suspend fun report(type: ReportType, lat: Double?, lon: Double?) {
+    /** Heure du dernier signalement de ce type (en file, ou déjà envoyé depuis ce démarrage). */
+    suspend fun lastReportedAt(type: ReportType): Long? =
+        listOfNotNull(db.outbox().lastReportedAt(type.code), lastSent[type]).maxOrNull()
+
+    private val lastSent = java.util.concurrent.ConcurrentHashMap<ReportType, Long>()
+
+    suspend fun report(type: ReportType, lat: Double?, lon: Double?, now: Long = System.currentTimeMillis()) {
         db.outbox().addReport(
             PendingReport(
                 clientId = UUID.randomUUID().toString(),
@@ -34,9 +41,10 @@ class ReportRepository(
                 lat = lat,
                 lon = lon,
                 quartier = settings.quartier,
-                reportedAt = System.currentTimeMillis(),
+                reportedAt = now,
             )
         )
+        lastSent[type] = now
         Schedules.syncNow(context)
     }
 

@@ -83,6 +83,17 @@ class MapMarksTest {
     }
 
     @Test
+    fun myPendingReportsAreShownButNotClickable() {
+        val mine = listOf(LiveReport(0, "accident", 9.6, -13.6, false), LiveReport(0, "power_on", 9.6, -13.6, false))
+        val traffic = MapMarks.build(LiveState.EMPTY, setOf(Layer.TRAFFIC), catalog, mine)
+        assertEquals(1, traffic.size)
+        assertTrue(traffic.single().mine)
+        assertEquals(null, traffic.single().reportId)
+        assertEquals("💥", traffic.single().icon)
+        assertEquals(listOf("💡"), MapMarks.build(LiveState.EMPTY, setOf(Layer.POWER), catalog, mine).map { it.icon })
+    }
+
+    @Test
     fun hiddenLayersDrawNothing() {
         assertEquals(emptyList<MapMark>(), MapMarks.build(state, emptySet(), catalog))
     }

@@ -27,6 +27,14 @@
     <!-- Retours -->
     <string name="report_sent">Merci ! Signalement envoyé</string>
     <string name="report_queued">Pas de réseau : envoi automatique dès le retour de la connexion</string>
+    <string name="report_needs_location">Active la localisation pour signaler le trafic</string>
+    <string name="report_allow_location">Autoriser</string>
+    <string name="report_location_disabled">La localisation est coupée : active-la pour signaler le trafic</string>
+    <string name="report_open_settings">Activer</string>
+    <string name="report_location_not_found">Position introuvable : réessaie dans un instant</string>
+    <string name="report_failed">Le signalement n\'a pas pu être enregistré, réessaie</string>
+    <string name="report_outside_city">Tu sembles hors de Conakry : signalement non envoyé</string>
+    <string name="report_too_soon">Déjà signalé, merci ! Réessaie dans %1$d s</string>
     <string name="pending_count">%1$d en attente d\'envoi</string>
 
     <!-- Première ouverture -->

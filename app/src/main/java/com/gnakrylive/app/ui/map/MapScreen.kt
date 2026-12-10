@@ -1,5 +1,21 @@
 package com.gnakrylive.app.ui.map
 
+import android.Manifest
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.gnakrylive.app.location.LocationProvider
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +62,6 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
     val layers by vm.layers.collectAsStateWithLifecycle()
     val marks by vm.marks.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
-    val event by vm.events.collectAsStateWithLifecycle()
     val speed by vm.speed.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
 
@@ -55,15 +70,58 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
         onDispose { vm.stopRefreshing() }
     }
 
-    val sent = stringResource(R.string.report_sent)
-    val queued = stringResource(R.string.report_queued)
-    LaunchedEffect(event) {
-        when (event) {
-            UiEvent.Sent -> snackbar.showSnackbar(sent)
-            UiEvent.Queued -> snackbar.showSnackbar(queued)
-            null -> return@LaunchedEffect
+    val reporting by vm.reporting.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    // Type à re-signaler si l'usager accorde la position depuis le message.
+    var retryType by remember { mutableStateOf<ReportType?>(null) }
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        val type = retryType
+        retryType = null
+        if (type != null && granted.values.any { it }) vm.report(type)
+    }
+    suspend fun showEvent(e: UiEvent) {
+        val res = context.resources
+        // Un nouveau message remplace l'ancien : le retour reste immédiat.
+        snackbar.currentSnackbarData?.dismiss()
+        when (e) {
+            is UiEvent.Reported -> {
+                // Retour immédiat : vibration + message avec l'icône du signalement.
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                val msg = e.type.icon + " " + res.getString(if (e.queued) R.string.report_queued else R.string.report_sent)
+                snackbar.showSnackbar(msg, duration = SnackbarDuration.Short)
+            }
+            is UiEvent.NeedsLocation -> {
+                val (text, action) = when (e.why) {
+                    LocationProvider.Missing.NO_PERMISSION -> R.string.report_needs_location to R.string.report_allow_location
+                    LocationProvider.Missing.DISABLED -> R.string.report_location_disabled to R.string.report_open_settings
+                    LocationProvider.Missing.NOT_FOUND -> R.string.report_location_not_found to null
+                }
+                val r = snackbar.showSnackbar(
+                    "📍 " + res.getString(text),
+                    actionLabel = action?.let(res::getString),
+                    duration = SnackbarDuration.Long,
+                )
+                if (r == SnackbarResult.ActionPerformed) {
+                    if (e.why == LocationProvider.Missing.NO_PERMISSION) {
+                        retryType = e.type
+                        locationPermission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+                    } else {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+                    }
+                }
+            }
+            UiEvent.Failed -> snackbar.showSnackbar("⚠️ " + res.getString(R.string.report_failed))
+            UiEvent.OutsideCity -> snackbar.showSnackbar("🗺️ " + res.getString(R.string.report_outside_city))
+            is UiEvent.TooSoon -> snackbar.showSnackbar("⏳ " + res.getString(R.string.report_too_soon, e.waitSeconds))
         }
-        vm.consumeEvent()
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(vm, lifecycleOwner) {
+        // Seulement quand l'écran est visible : un message n'est jamais « consommé » en arrière-plan.
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            vm.events.collect { e -> showEvent(e) }
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -85,7 +143,10 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
                 Surface(shape = RoundedCornerShape(20.dp), tonalElevation = 4.dp, shadowElevation = 6.dp) {
                     Box(Modifier.padding(12.dp).testTag("panel-${focus.name.lowercase()}")) {
                         when (focus) {
-                            Layer.TRAFFIC, Layer.POWER -> ReportButtons(ReportType.of(focus), vm::report)
+                            Layer.TRAFFIC, Layer.POWER -> ReportButtons(ReportType.of(focus), reporting) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.report(it)
+                            }
                             Layer.NETWORK -> NetworkPanel(speed, vm)
                         }
                     }
@@ -120,7 +181,7 @@ private fun LayerChips(layers: MapLayers, onSelect: (Layer) -> Unit) {
 
 /** Gros boutons (≥ 72 dp), utilisables d'une main, avec icône lisible sans savoir lire. */
 @Composable
-private fun ReportButtons(types: List<ReportType>, onReport: (ReportType) -> Unit) {
+private fun ReportButtons(types: List<ReportType>, reporting: ReportType?, onReport: (ReportType) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         types.chunked(if (types.size > 2) 3 else 2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -128,12 +189,13 @@ private fun ReportButtons(types: List<ReportType>, onReport: (ReportType) -> Uni
                     val bad = t == ReportType.POWER_OFF || (t.layer == Layer.TRAFFIC && t != ReportType.ROAD_CLEAR)
                     Button(
                         onClick = { onReport(t) },
-                        modifier = Modifier.weight(1f).height(84.dp),
+                        enabled = reporting == null,
+                        modifier = Modifier.weight(1f).height(84.dp).testTag("report-${t.code}"),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = if (bad) Red else Green),
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(t.icon, fontSize = 28.sp)
+                            Text(if (reporting == t) "⏳" else t.icon, fontSize = 28.sp)
                             Text(stringResource(t.label), fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 2)
                         }
                     }
