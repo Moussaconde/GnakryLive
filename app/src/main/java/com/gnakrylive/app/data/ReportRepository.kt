@@ -48,9 +48,18 @@ class ReportRepository(
         Schedules.syncNow(context)
     }
 
-    suspend fun vote(reportId: Long, agree: Boolean) {
-        db.outbox().addVote(PendingVote(UUID.randomUUID().toString(), reportId, agree, System.currentTimeMillis()))
+    fun hasVoted(reportId: Long): Boolean = reportId in settings.votedReports
+
+    /**
+     * « Toujours bouché ? oui / non ». Une seule réponse par signalement depuis ce téléphone
+     * (le serveur l'impose aussi). Renvoie false si j'avais déjà répondu.
+     */
+    suspend fun vote(reportId: Long, agree: Boolean, now: Long = System.currentTimeMillis()): Boolean {
+        if (hasVoted(reportId)) return false
+        db.outbox().addVote(PendingVote(UUID.randomUUID().toString(), reportId, agree, now))
+        settings.votedReports = settings.votedReports + reportId
         Schedules.syncNow(context)
+        return true
     }
 
     /** Dernier état connu (cache), disponible sans réseau. */
