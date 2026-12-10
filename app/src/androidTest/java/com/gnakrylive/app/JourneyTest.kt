@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -58,7 +59,7 @@ class JourneyTest {
         compose.onNodeWithTag("quartier-ratoma-kipe").performClick()
         compose.onNodeWithTag("onboarding-next").performClick()
         compose.onNodeWithTag("onboarding-next").performClick()
-        compose.onNodeWithTag("measure-accept").performClick()
+        compose.onNodeWithTag("measure-accept").performScrollTo().performClick()
         compose.onNodeWithTag("onboarding-next").performClick()
 
         // 2. Accueil : mon quartier, 3 tuiles, la carte.

@@ -419,8 +419,8 @@ private fun MeasureStep(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Box(Modifier.size(120.dp).clip(CircleShape).background(Page), contentAlignment = Alignment.Center) {
-            GlyphIcon(Glyph.PHONE, Navy, 64.dp)
+        Box(Modifier.size(96.dp).clip(CircleShape).background(Page), contentAlignment = Alignment.Center) {
+            GlyphIcon(Glyph.PHONE, Navy, 56.dp)
             GlyphIcon(Glyph.SIGNAL, NetworkBlue, 26.dp, Modifier.align(Alignment.Center).padding(start = 0.dp))
         }
         Text(stringResource(R.string.onboarding_measure_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
