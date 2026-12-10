@@ -3,9 +3,9 @@ name: Backend
 on:
   push:
     branches: [main]
-    paths: ['backend/**', '.github/workflows/backend.yml']
+    paths: ['backend/**', 'tools/quartiers/**', 'app/src/main/assets/quartiers.json', '.github/workflows/backend.yml']
   pull_request:
-    paths: ['backend/**', '.github/workflows/backend.yml']
+    paths: ['backend/**', 'tools/quartiers/**', 'app/src/main/assets/quartiers.json', '.github/workflows/backend.yml']
   workflow_dispatch:
 
 jobs:
@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Référentiel des quartiers à jour (CSV -> appli + serveur)
+        run: python3 tools/quartiers/build_referentiel.py && git diff --exit-code
       - name: Installer Postgres 16 + PostGIS
         run: |
           sudo apt-get update -q

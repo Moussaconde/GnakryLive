@@ -93,6 +93,8 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.maxHeapSize = "2g"
+                // Racine du dépôt, pour les tests qui comparent l'appli aux fichiers du serveur.
+                it.systemProperty("repoRoot", rootDir.absolutePath)
                 // Nécessaire pour que la couverture compte le code exécuté sous Robolectric.
                 it.extensions.configure(JacocoTaskExtension::class) {
                     isIncludeNoLocationClasses = true
