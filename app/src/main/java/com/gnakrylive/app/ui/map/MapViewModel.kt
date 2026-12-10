@@ -50,7 +50,15 @@ sealed interface UiEvent {
 /** [status] null = aucune info récente pour ce quartier. */
 data class PowerHere(val quartier: String, val status: com.gnakrylive.app.domain.PowerStatus?)
 
-data class SpeedUi(val running: Boolean = false, val text: String? = null)
+/** Résultat du test de débit, mis en forme par l'écran. */
+sealed interface SpeedOutcome {
+    /** [operator]/[tech] null si la SIM n'est pas lisible ; [wifi] = mesuré en Wi-Fi (non partagé). */
+    data class Done(val operator: String?, val tech: String?, val kbps: Int, val wifi: Boolean) : SpeedOutcome
+    data object Unavailable : SpeedOutcome
+    data class TooSoon(val waitMinutes: Int) : SpeedOutcome
+}
+
+data class SpeedUi(val running: Boolean = false, val outcome: SpeedOutcome? = null)
 
 class MapViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as App
@@ -222,29 +230,73 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun runSpeedTest(labelFormatter: (operator: String, tech: String, kbps: Int) -> String, unavailable: String) =
-        viewModelScope.launch {
-            _speed.value = SpeedUi(running = true)
-            val cell = CellReader(app).read()
-            val result = SpeedTest.run()
-            if (result == null) {
-                _speed.value = SpeedUi(text = unavailable)
-                return@launch
-            }
-            // Sans SIM lisible (ex. Wi-Fi seul), on affiche le résultat sans l'enregistrer.
-            cell?.toMeasurement(app.settings.quartier)
-                ?.copy(downKbps = result.downKbps, latencyMs = result.latencyMs)
-                ?.let {
-                    app.db.measurements().add(it)
-                    Schedules.syncNow(app)
-                }
-            _speed.value = SpeedUi(text = labelFormatter(cell?.operatorName ?: "?", cell?.tech ?: "?", result.downKbps))
-        }
+    /** Remplaçables dans les tests. */
+    internal var speedTest: suspend () -> com.gnakrylive.app.network.SpeedResult? = { SpeedTest.run() }
+    internal var readCell: () -> com.gnakrylive.app.network.CellSnapshot? = { CellReader(app).read() }
+    internal var onCellular: () -> Boolean = ::isCellular
 
+    val quartierName: String? = app.settings.quartier?.let { raw -> app.quartiers.resolve(raw)?.nom ?: raw }
+
+    /** Réseau de mon quartier sur 7 jours, meilleur opérateur en premier. */
+    val networkHere: StateFlow<List<com.gnakrylive.app.domain.OperatorScore>> = _state.map { s ->
+        val raw = app.settings.quartier
+        com.gnakrylive.app.domain.NetworkQuality.forQuartier(s, listOf(app.quartiers.resolve(raw)?.id, raw))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /**
+     * Test de débit léger (≈ 0,25 Mo), au plus un toutes les [SPEED_TEST_GAP_MS] pour tenir le budget data.
+     * Le résultat n'est partagé que s'il est mesuré sur le réseau mobile et si l'usager a accepté la mesure.
+     */
+    fun runSpeedTest() {
+        if (_speed.value.running) return
+        val now = clock()
+        val elapsed = now - app.settings.lastSpeedTestAt
+        if (elapsed in 0 until SPEED_TEST_GAP_MS) {
+            val minutes = ((SPEED_TEST_GAP_MS - elapsed + 59_999) / 60_000).toInt()
+            _speed.value = SpeedUi(outcome = SpeedOutcome.TooSoon(minutes))
+            return
+        }
+        _speed.value = SpeedUi(running = true)
+        // Compté dès le départ : un test interrompu a déjà consommé des données.
+        app.settings.lastSpeedTestAt = now
+        viewModelScope.launch {
+            val outcome = try {
+                val cellular = onCellular()
+                val cell = if (cellular) readCell() else null
+                val result = speedTest()
+                if (result == null) {
+                    SpeedOutcome.Unavailable
+                } else {
+                    if (cell != null && app.settings.networkMeasureConsent) {
+                        app.db.measurements().add(
+                            cell.toMeasurement(app.settings.quartier).copy(downKbps = result.downKbps, latencyMs = result.latencyMs)
+                        )
+                        Schedules.syncNow(app)
+                    }
+                    SpeedOutcome.Done(cell?.operatorName, cell?.tech, result.downKbps, wifi = !cellular)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SpeedOutcome.Unavailable
+            }
+            _speed.value = SpeedUi(outcome = outcome)
+        }
+    }
+
+    private fun isCellular(): Boolean {
+        val cm = app.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)
+    }
 
     private fun isOnline(): Boolean {
         val cm = app.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
         return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    private companion object {
+        const val SPEED_TEST_GAP_MS = 10 * 60_000L
     }
 }
