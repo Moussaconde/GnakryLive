@@ -32,13 +32,13 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.6.0  # version fixée : les options changent d'une version majeure à l'autre
 
       - name: Relier le projet
         run: supabase link --project-ref "$PROJECT_REF"
 
       - name: Migrations (schéma, règles, tâches planifiées)
-        run: supabase db push --yes
+        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
 
       - name: Référentiel des quartiers
         run: |
@@ -49,7 +49,7 @@ jobs:
           echo "Quartiers synchronisés."
 
       - name: Fonction d'envoi des alertes « courant revenu »
-        run: supabase functions deploy notify-power --no-verify-jwt --project-ref "$PROJECT_REF"
+        run: supabase functions deploy notify-power --no-verify-jwt --use-api --yes
 
       - name: Secrets des alertes push (si Firebase est configuré)
         env:
@@ -69,7 +69,7 @@ jobs:
           print("NOTIFY_POWER_SECRET=" + sys.argv[1])
           print("FCM_SERVICE_ACCOUNT=" + json.dumps(json.dumps(sa)))
           PY
-          supabase secrets set --env-file /tmp/secrets.env --project-ref "$PROJECT_REF"
+          supabase secrets set --env-file /tmp/secrets.env --yes
           rm -f /tmp/secrets.env
           # Secrets lus par la tâche planifiée (Vault) : remplacés à chaque déploiement.
           q() {
