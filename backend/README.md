@@ -1,5 +1,21 @@
 # Serveur (Supabase)
 
+## Mise en service (sans ligne de commande)
+
+1. Créer un projet sur supabase.com (région : Europe de l'Ouest).
+2. Authentication > Sign In / Providers : activer « Allow anonymous sign-ins ».
+3. Dans GitHub, Settings > Secrets and variables > Actions :
+   * secrets : `SUPABASE_ACCESS_TOKEN` (supabase.com > Account > Access Tokens),
+     `SUPABASE_DB_PASSWORD` (mot de passe choisi à la création), `CED_ANON_KEY` (clé publique du projet),
+     et pour les alertes push `FCM_SERVICE_ACCOUNT` (fichier JSON de la clé privée Firebase, collé tel quel) ;
+   * variables : `SUPABASE_PROJECT_REF` (identifiant du projet, dans son adresse), `CED_API_URL`
+     (`https://<identifiant>.supabase.co`), et `CED_FIREBASE_*` (voir plus bas).
+4. Actions > « Déployer le serveur » > Run workflow. Rejouable à tout moment.
+
+Le bouton applique les migrations, synchronise les quartiers, déploie la fonction `notify-power`
+et, si `FCM_SERVICE_ACCOUNT` est présent, pose ses secrets (dont le secret partagé avec la tâche planifiée).
+
+
 * `supabase/migrations/` : schéma et règles métier, appliqués avec `supabase db push`.
 * `supabase/referentiel/quartiers.sql` : liste des quartiers, générée par `tools/quartiers/build_referentiel.py`.
   Ce n'est pas une migration : la rejouer après chaque `db push` (`psql "$SUPABASE_DB_URL" -f supabase/referentiel/quartiers.sql`).

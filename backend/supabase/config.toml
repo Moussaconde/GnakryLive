@@ -1,0 +1,7 @@
+# Configuration minimale pour la CLI Supabase (déploiement : .github/workflows/deploy-backend.yml).
+# Le projet distant est choisi par la variable GitHub SUPABASE_PROJECT_REF.
+project_id = "gnakrylive"
+
+[functions.notify-power]
+# Appelée par pg_cron avec un secret partagé, pas par les téléphones : pas de jeton utilisateur.
+verify_jwt = false
