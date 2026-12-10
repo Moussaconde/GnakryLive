@@ -45,8 +45,23 @@ class MapMarksTest {
     }
 
     @Test
+    fun powerLayerShowsIndividualPowerReports() {
+        val reports = MapMarks.build(state, setOf(Layer.POWER), catalog).filter { it.reportId != null }
+        assertEquals(listOf(4L), reports.map { it.reportId })
+        assertEquals("🕯️", reports.single().icon)
+    }
+
+    @Test
+    fun sameQuartierUnderTwoKeysKeepsMostRecentPowerStatus() {
+        val s = state.copy(power = mapOf("ratoma-kipe" to PowerStatus(true, 100), "Kipé" to PowerStatus(false, 50)))
+        val marks = MapMarks.build(s, setOf(Layer.POWER), catalog).filter { it.quartierId != null }
+        assertEquals(1, marks.size)
+        assertEquals(MapColors.GREEN, marks.single().color)
+    }
+
+    @Test
     fun powerLayerColoursKnownQuartiers() {
-        val marks = MapMarks.build(state, setOf(Layer.POWER), catalog).associateBy { it.quartierId }
+        val marks = MapMarks.build(state, setOf(Layer.POWER), catalog).filter { it.quartierId != null }.associateBy { it.quartierId }
         assertEquals(setOf("matam-madina", "ratoma-kipe"), marks.keys)
         assertEquals(MapColors.GREEN, marks["matam-madina"]!!.color)
         assertEquals(MapColors.RED, marks["ratoma-kipe"]!!.color)

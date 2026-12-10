@@ -39,7 +39,7 @@ object LiveStateParser {
                 q to ops.keys().asSequence().mapNotNull { op ->
                     val e = ops.optJSONObject(op) ?: return@mapNotNull null
                     op to NetworkScore(
-                        level = e.optDouble("lvl").takeIf { !it.isNaN() },
+                        level = e.optDouble("lvl").takeIf { !it.isNaN() }?.coerceIn(0.0, 4.0),
                         samples = e.optInt("n"),
                         medianKbps = if (e.isNull("kbps")) null else e.optInt("kbps"),
                     )

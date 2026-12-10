@@ -17,6 +17,7 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.FolderOverlay
+import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
 
 /**
@@ -51,7 +52,7 @@ fun OsmMap(
     }
 
     AndroidView(factory = { mapView }, modifier = modifier, update = {
-        render(folder, marks, onReportClick)
+        render(it, folder, marks, onReportClick)
         it.invalidate()
     })
 }
@@ -76,7 +77,7 @@ private fun createMapView(context: Context, center: GeoPoint?): MapView = MapVie
 }
 
 /** Quartiers d'abord (grands disques pâles), signalements par-dessus. */
-private fun render(folder: FolderOverlay, marks: List<MapMark>, onReportClick: (Long) -> Unit) {
+private fun render(mapView: MapView, folder: FolderOverlay, marks: List<MapMark>, onReportClick: (Long) -> Unit) {
     folder.items.clear()
     marks.sortedBy { it.reportId != null }.forEach { m ->
         val circle = Polygon().apply {
@@ -84,7 +85,6 @@ private fun render(folder: FolderOverlay, marks: List<MapMark>, onReportClick: (
             fillPaint.color = withAlpha(m.color, if (m.strong) 140 else 80)
             outlinePaint.color = m.color
             outlinePaint.strokeWidth = 2f
-            title = m.icon
             val id = m.reportId
             setOnClickListener { _, _, _ ->
                 if (id != null) onReportClick(id)
@@ -92,6 +92,21 @@ private fun render(folder: FolderOverlay, marks: List<MapMark>, onReportClick: (
             }
         }
         folder.add(circle)
+        // Icône lisible sans savoir lire (emoji dessiné en texte : 0 octet d'image dans l'APK).
+        m.icon?.let { icon ->
+            folder.add(
+                Marker(mapView).apply {
+                    position = GeoPoint(m.lat, m.lon)
+                    setTextIcon(icon)
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                    setInfoWindow(null)
+                    setOnMarkerClickListener { _, _ ->
+                        m.reportId?.let(onReportClick)
+                        m.reportId != null
+                    }
+                }
+            )
+        }
     }
 }
 

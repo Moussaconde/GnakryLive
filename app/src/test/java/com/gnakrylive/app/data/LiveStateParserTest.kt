@@ -36,13 +36,14 @@ class LiveStateParserTest {
             {"axes":{"a":"purple","b":"green"},
              "power":{"X":{"s":"maybe"},"Y":"oops"},
              "reports":[{"id":1,"type":"accident"},{"id":2,"type":"police","lat":9.6,"lon":-13.6}],
-             "network":{"Q":{"MTN":{"lvl":null,"n":5,"kbps":null}}}}
+             "network":{"Q":{"MTN":{"lvl":null,"n":5,"kbps":null},"Orange":{"lvl":9,"n":5}}}}
         """
         val s = LiveStateParser.parse(raw, 0)
         assertEquals(mapOf("b" to "green"), s.axes)
         assertEquals(emptyMap<String, PowerStatus>(), s.power)
         assertEquals(listOf(2L), s.reports.map { it.id })
         assertEquals(NetworkScore(null, 5, null), s.network["Q"]!!["MTN"])
+        assertEquals(4.0, s.network["Q"]!!["Orange"]!!.level!!, 0.0) // borné à 0..4
     }
 
     @Test

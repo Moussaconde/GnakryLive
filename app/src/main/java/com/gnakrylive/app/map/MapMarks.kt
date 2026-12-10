@@ -33,20 +33,23 @@ data class MapMark(
  */
 object MapMarks {
     private val TRAFFIC_TYPES = ReportType.of(Layer.TRAFFIC).map { it.code }.toSet()
+    private val POWER_TYPES = ReportType.of(Layer.POWER).map { it.code }.toSet()
     private const val QUARTIER_RADIUS_M = 450.0
 
     fun build(state: LiveState, layers: Set<Layer>, catalog: QuartierCatalog): List<MapMark> = buildList {
         if (Layer.POWER in layers) addAll(power(state, catalog))
         if (Layer.NETWORK in layers) addAll(network(state, catalog))
-        if (Layer.TRAFFIC in layers) addAll(traffic(state))
+        if (Layer.POWER in layers) addAll(reports(state, POWER_TYPES, Layer.POWER))
+        if (Layer.TRAFFIC in layers) addAll(reports(state, TRAFFIC_TYPES, Layer.TRAFFIC))
     }
 
-    private fun traffic(state: LiveState) = state.reports.filter { it.type in TRAFFIC_TYPES }.map { r ->
+    /** Signalements individuels (cliquables pour confirmer ou démentir). */
+    private fun reports(state: LiveState, types: Set<String>, layer: Layer) = state.reports.filter { it.type in types }.map { r ->
         MapMark(
-            layer = Layer.TRAFFIC, lat = r.lat, lon = r.lon,
+            layer = layer, lat = r.lat, lon = r.lon,
             radiusM = if (r.confirmed) 120.0 else 70.0,
             color = when (r.type) {
-                "road_clear" -> MapColors.GREEN
+                "road_clear", "power_on" -> MapColors.GREEN
                 "police" -> MapColors.ORANGE
                 else -> MapColors.RED
             },
@@ -56,9 +59,15 @@ object MapMarks {
         )
     }
 
-    /** Un disque par quartier connu : vert = courant présent, rouge = coupé. */
-    private fun power(state: LiveState, catalog: QuartierCatalog) = state.power.mapNotNull { (key, status) ->
-        val q = catalog.resolve(key) ?: return@mapNotNull null
+    /**
+     * Un disque par quartier connu : vert = courant présent, rouge = coupé.
+     * Si un même quartier arrive sous deux clés (id et ancien nom libre), l'état le plus récent l'emporte.
+     */
+    private fun power(state: LiveState, catalog: QuartierCatalog) = state.power.entries
+        .mapNotNull { (key, status) -> catalog.resolve(key)?.let { it to status } }
+        .groupBy({ it.first }, { it.second })
+        .map { (q, statuses) ->
+        val status = statuses.maxBy { it.since }
         MapMark(
             Layer.POWER, q.lat, q.lon, QUARTIER_RADIUS_M,
             color = if (status.on) MapColors.GREEN else MapColors.RED,
@@ -67,9 +76,11 @@ object MapMarks {
     }
 
     /** Couleur selon le meilleur opérateur du quartier : ≥ 3 vert, ≥ 2 orange, sinon rouge. */
-    private fun network(state: LiveState, catalog: QuartierCatalog) = state.network.mapNotNull { (key, ops) ->
-        val q = catalog.resolve(key) ?: return@mapNotNull null
-        val best = ops.values.mapNotNull { it.level }.maxOrNull() ?: return@mapNotNull null
+    private fun network(state: LiveState, catalog: QuartierCatalog) = state.network.entries
+        .mapNotNull { (key, ops) -> catalog.resolve(key)?.let { q -> ops.values.mapNotNull { it.level }.maxOrNull()?.let { q to it } } }
+        .groupBy({ it.first }, { it.second })
+        .map { (q, levels) ->
+        val best = levels.max()
         MapMark(
             Layer.NETWORK, q.lat, q.lon, QUARTIER_RADIUS_M,
             color = networkColor(best), strong = false, icon = "📶", quartierId = q.id,

@@ -4,7 +4,8 @@ import com.gnakrylive.app.domain.Layer
 
 /**
  * Couches affichées sur la carte. Chaque couche s'active ou se masque indépendamment ;
- * la dernière activée ([focus]) commande le panneau d'actions en bas de l'écran.
+ * la couche au premier plan ([focus], la dernière touchée) commande le panneau d'actions en bas.
+ * Si on la masque, la première couche encore visible (trafic, courant, réseau) passe au premier plan.
  */
 data class MapLayers(
     val visible: Set<Layer> = Layer.entries.toSet(),

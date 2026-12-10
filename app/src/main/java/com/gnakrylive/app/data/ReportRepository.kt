@@ -46,17 +46,19 @@ class ReportRepository(
     }
 
     /** Dernier état connu (cache), disponible sans réseau. */
-    fun cachedState(): LiveState = settings.lastLiveStateJson?.let { runCatching { parse(it) }.getOrNull() } ?: LiveState.EMPTY
+    fun cachedState(): LiveState = settings.lastLiveStateJson
+        ?.let { runCatching { LiveStateParser.parse(it, settings.lastLiveStateAt) }.getOrNull() } ?: LiveState.EMPTY
 
     /** Une requête de quelques Ko (gzip) ; appelée seulement quand l'appli est à l'écran. */
     suspend fun refreshState(): LiveState {
         if (!api.isConfigured) return cachedState()
         val raw = api.rpc("get_live_state")
+        val now = System.currentTimeMillis()
+        val state = LiveStateParser.parse(raw, now)
         settings.lastLiveStateJson = raw
-        return parse(raw)
+        settings.lastLiveStateAt = now
+        return state
     }
-
-    private fun parse(raw: String): LiveState = LiveStateParser.parse(raw, System.currentTimeMillis())
 
     companion object {
         fun reportsToJson(items: List<PendingReport>) = JSONArray().apply {

@@ -67,6 +67,7 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
     }
 
     Box(Modifier.fillMaxSize()) {
+        // TODO(PR « Confirmer / démentir ») : onReportClick ouvrira la bulle « Toujours bouché ? oui / non ».
         OsmMap(marks = marks, center = vm.center, modifier = Modifier.fillMaxSize().testTag("map"))
 
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
