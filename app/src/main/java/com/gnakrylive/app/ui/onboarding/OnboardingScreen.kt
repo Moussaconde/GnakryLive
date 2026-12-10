@@ -283,7 +283,7 @@ private fun FavoritesStep(catalog: QuartierCatalog, favorites: Map<FavoriteKind,
                 ) {
                     Text(kind.icon, fontSize = 32.sp)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(stringResource(kind.label()), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(kind.label), style = MaterialTheme.typography.titleMedium)
                         Text(q?.nom ?: ("➕ " + stringResource(R.string.favorite_add)), style = MaterialTheme.typography.bodyLarge)
                     }
                     if (q != null) {
@@ -318,12 +318,6 @@ private fun MeasureStep(consent: Boolean, onConsent: (Boolean) -> Unit) {
             Text(stringResource(R.string.onboarding_measure_yes), style = MaterialTheme.typography.bodyLarge)
         }
     }
-}
-
-fun FavoriteKind.label(): Int = when (this) {
-    FavoriteKind.HOME -> R.string.favorite_home
-    FavoriteKind.WORK -> R.string.favorite_work
-    FavoriteKind.SHOP -> R.string.favorite_shop
 }
 
 /** Conserve la progression si l'écran est recréé (rotation, appli mise en arrière-plan). */
