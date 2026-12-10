@@ -9,7 +9,9 @@ plugins {
 fun prop(name: String): String = (findProperty(name) as String?).orEmpty()
 
 // Signature de release : fournie par la CI (secrets) ; sinon clé de debug pour un APK installable de test.
-val releaseKeystore = prop("cedKeystoreFile").takeIf { it.isNotEmpty() }?.let { rootProject.file(it) }?.takeIf { it.exists() }
+val releaseKeystore = prop("cedKeystoreFile").takeIf { it.isNotEmpty() }?.let { path ->
+    rootProject.file(path).also { if (!it.exists()) throw GradleException("Clé de signature introuvable : $path") }
+}
 
 android {
     namespace = "com.gnakrylive.app"
@@ -20,7 +22,7 @@ android {
         applicationId = "com.gnakrylive.app"
         minSdk = 26          // Android 8.0
         targetSdk = 36
-        // La CI passe le numéro d'exécution : chaque APK publié a un versionCode plus grand que le précédent.
+        // Le workflow Release le calcule à partir du numéro de version (0.2.0 -> 2000) : toujours croissant.
         versionCode = prop("cedVersionCode").toIntOrNull() ?: 1
         versionName = prop("cedVersionName").ifEmpty { "0.1.0" }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

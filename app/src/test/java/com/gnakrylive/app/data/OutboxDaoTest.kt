@@ -14,9 +14,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /** Test d'intégration de la file d'attente hors ligne (vraie base SQLite en mémoire). */
 @RunWith(AndroidJUnit4::class)
+@Config(sdk = [26, 35]) // Android 8 (minimum visé) et Android 15
 class OutboxDaoTest {
     private lateinit var db: AppDatabase
 

@@ -56,17 +56,27 @@ jobs:
           ORG_GRADLE_PROJECT_cedKeyPassword: ${{ secrets.CED_KEY_PASSWORD }}
         run: |
           V="${VERSION#v}"
+          if ! [[ "$V" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::Version « $V » invalide : attendu X.Y.Z (ex. 0.2.0)"; exit 1
+          fi
+          # versionCode dérivé du numéro de version : toujours croissant d'une version à l'autre.
+          CODE=$(( BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 1000 + BASH_REMATCH[3] ))
           ./gradlew testDebugUnitTest lintDebug assembleRelease \
-            -PcedVersionCode=${{ github.run_number }} -PcedVersionName="$V"
+            -PcedVersionCode="$CODE" -PcedVersionName="$V"
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/conakry-en-direct-$V.apk"
           ( cd dist && sha256sum *.apk > SHA256SUMS.txt )
 
       - name: Vérifier la signature et la taille
         run: |
+          set -euo pipefail
           APK=$(ls dist/*.apk)
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs "$APK" | grep -v -i "sha-1"
+          CERTS=$("$APKSIGNER" verify --print-certs "$APK")
+          echo "$CERTS" | grep -i "DN:"
+          if echo "$CERTS" | grep -q "CN=Android Debug"; then
+            echo "::error::APK signé avec la clé de debug"; exit 1
+          fi
           SIZE=$(stat -c %s "$APK")
           [ "$SIZE" -le $((8 * 1024 * 1024)) ] || { echo "::error::APK au-dessus de 8 Mo"; exit 1; }
 

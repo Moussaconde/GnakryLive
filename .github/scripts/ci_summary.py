@@ -12,7 +12,13 @@ import xml.etree.ElementTree as ET
 def junit(folder):
     total = failed = skipped = 0
     for path in glob.glob(os.path.join(folder, "**", "*.xml"), recursive=True):
-        root = ET.parse(path).getroot()
+        try:
+            root = ET.parse(path).getroot()
+        except ET.ParseError:
+            print(f"::warning::Résultat de test illisible : {path}")
+            failed += 1
+            total += 1
+            continue
         suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
         for s in suites:
             total += int(s.get("tests", 0))

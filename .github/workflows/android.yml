@@ -15,19 +15,18 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  # Valeurs de configuration lues par app/build.gradle.kts (Settings > Secrets and variables > Actions).
-  ORG_GRADLE_PROJECT_cedApiUrl: ${{ vars.CED_API_URL }}
-  ORG_GRADLE_PROJECT_cedAnonKey: ${{ secrets.CED_ANON_KEY }}
-  ORG_GRADLE_PROJECT_cedSpeedTestUrl: ${{ vars.CED_SPEEDTEST_URL }}
-  ORG_GRADLE_PROJECT_cedTileUrl: ${{ vars.CED_TILE_URL }}
-  ORG_GRADLE_PROJECT_cedMapPackUrl: ${{ vars.CED_MAP_PACK_URL }}
-
 jobs:
   # 1. Tests unitaires et d'intégration (JVM + Robolectric), couverture, lint, APK, budget de taille.
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Valeurs de configuration lues par app/build.gradle.kts (Settings > Secrets and variables > Actions).
+      ORG_GRADLE_PROJECT_cedApiUrl: ${{ vars.CED_API_URL }}
+      ORG_GRADLE_PROJECT_cedAnonKey: ${{ secrets.CED_ANON_KEY }}
+      ORG_GRADLE_PROJECT_cedSpeedTestUrl: ${{ vars.CED_SPEEDTEST_URL }}
+      ORG_GRADLE_PROJECT_cedTileUrl: ${{ vars.CED_TILE_URL }}
+      ORG_GRADLE_PROJECT_cedMapPackUrl: ${{ vars.CED_MAP_PACK_URL }}
     steps:
       - uses: actions/checkout@v4
 
@@ -49,7 +48,7 @@ jobs:
         run: ./gradlew lintDebug
 
       - name: APK debug et release (R8)
-        run: ./gradlew assembleDebug assembleRelease -PcedVersionCode=${{ github.run_number }}
+        run: ./gradlew assembleDebug assembleRelease
 
       - name: Contrôle de la taille (budget 15 Mo installés)
         run: |
