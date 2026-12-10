@@ -29,7 +29,8 @@ class JourneyTest {
         override fun before() {
             val context = ApplicationProvider.getApplicationContext<Context>()
             context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().clear().commit()
-            context.deleteDatabase("ced.db")
+            // Base vidée et non supprimée : l'appli (même processus que LaunchTest) la garde ouverte.
+            (context.applicationContext as App).db.clearAllTables()
         }
     }
 
