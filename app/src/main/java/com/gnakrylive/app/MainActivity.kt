@@ -11,7 +11,6 @@ import com.gnakrylive.app.ui.map.MapScreen
 import com.gnakrylive.app.ui.onboarding.EditPlacesScreen
 import com.gnakrylive.app.ui.onboarding.OnboardingScreen
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gnakrylive.app.ui.theme.AppTheme
 
 class MainActivity : ComponentActivity() {
@@ -26,8 +25,7 @@ class MainActivity : ComponentActivity() {
                 when {
                     !onboarded -> OnboardingScreen(onDone = { onboarded = true })
                     editing -> EditPlacesScreen(onDone = { editing = false })
-                    // Clé = quartier : la carte se recentre et se recalcule après une modification.
-                    else -> MapScreen(vm = viewModel(key = "map:" + app.settings.quartier), onEditPlaces = { editing = true })
+                    else -> MapScreen(onEditPlaces = { editing = true })
                 }
             }
         }

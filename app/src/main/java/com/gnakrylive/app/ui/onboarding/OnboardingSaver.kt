@@ -14,10 +14,13 @@ class OnboardingSaver(private val app: App) {
         // Un id inconnu (référentiel modifié entre-temps) est ignoré ; au pire, la maison = le quartier choisi.
         val chosen = state.favorites.filterValues { catalog.byId(it) != null }
             .ifEmpty { state.quartierId?.takeIf { catalog.byId(it) != null }?.let { mapOf(FavoriteKind.HOME to it) }.orEmpty() }
+        // Un lieu inchangé (même type, même quartier) garde ses réglages (alertes, nom, position).
+        val existing = favorites.list().associateBy { it.kind to it.quartier }
         favorites.replaceAll(
             chosen.map { (kind, id) ->
-                val q = catalog.byId(id)!!
-                Favorite(kind = kind.code, label = q.nom, lat = q.lat, lon = q.lon, quartier = q.id)
+                existing[kind.code to id]?.copy(id = 0) ?: catalog.byId(id)!!.let { q ->
+                    Favorite(kind = kind.code, label = q.nom, lat = q.lat, lon = q.lon, quartier = q.id)
+                }
             }
         )
         app.settings.quartier = state.quartierId

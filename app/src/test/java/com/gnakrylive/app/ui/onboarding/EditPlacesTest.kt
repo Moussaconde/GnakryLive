@@ -45,7 +45,7 @@ class EditPlacesTest {
         app.db.favorites().replaceAll(
             listOf(
                 Favorite(kind = "home", label = "Madina", lat = null, lon = null, quartier = "matam-madina"),
-                Favorite(kind = "work", label = "Kipé", lat = null, lon = null, quartier = "ratoma-kipe"),
+                Favorite(kind = "work", label = "Mon bureau", lat = null, lon = null, quartier = "ratoma-kipe", alertTraffic = true),
             )
         )
         compose.setContent { EditPlacesScreen(onDone = { done = true }) }
@@ -65,6 +65,18 @@ class EditPlacesTest {
         compose.onNodeWithText("Continuer").performClick()
         compose.onNodeWithText("Madina").assertExists()
         compose.onNodeWithText("Kipé").assertExists()
+    }
+
+    @Test
+    fun unchangedPlaceKeepsItsSettings() {
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("quartier-search")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Continuer").performClick()
+        compose.onNodeWithText("Continuer").performClick()
+        compose.onNodeWithText("Enregistrer").performClick()
+        waitDone()
+        val work = runBlocking { app.db.favorites().list() }.single { it.kind == "work" }
+        assertEquals("Mon bureau", work.label)
+        assertTrue(work.alertTraffic)
     }
 
     @Test

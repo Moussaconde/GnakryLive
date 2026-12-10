@@ -81,6 +81,8 @@ fun EditPlacesScreen(onDone: () -> Unit) {
             .toMap()
         value = OnboardingState.forEdit(app.quartiers.resolve(app.settings.quartier)?.id, favorites, app.settings.networkMeasureConsent)
     }
+    // Pendant la lecture des favoris (quelques ms) : « retour » ramène à la carte.
+    BackHandler(enabled = initial == null) { onDone() }
     initial?.let { OnboardingFlow(it, onDone, onCancel = onDone) }
 }
 
@@ -92,11 +94,13 @@ private fun OnboardingFlow(initial: OnboardingState, onDone: () -> Unit, onCance
     val scope = rememberCoroutineScope()
     var state by rememberSaveable(stateSaver = StateSaver) { mutableStateOf(initial) }
     // Bouton « retour » du téléphone : étape précédente, ou quitter la modification.
-    BackHandler(enabled = state.canGoBack || state.editing) {
+    var saving by remember { mutableStateOf(false) }
+    // Pendant l'enregistrement, « retour » est ignoré (sinon le bouton resterait bloqué).
+    BackHandler(enabled = state.canGoBack || state.editing || saving) {
+        if (saving) return@BackHandler
         if (state.canGoBack) state = state.back() else onCancel()
     }
 
-    var saving by remember { mutableStateOf(false) }
     val finish: () -> Unit = {
         scope.launch {
             OnboardingSaver(app).save(state)
@@ -125,6 +129,7 @@ private fun OnboardingFlow(initial: OnboardingState, onDone: () -> Unit, onCance
             if (state.canGoBack || state.editing) {
                 OutlinedButton(
                     onClick = { if (state.canGoBack) state = state.back() else onCancel() },
+                    enabled = !saving,
                     modifier = Modifier.weight(1f).height(64.dp).testTag("onboarding-back"),
                 ) {
                     Text(stringResource(R.string.onboarding_back))
@@ -136,13 +141,18 @@ private fun OnboardingFlow(initial: OnboardingState, onDone: () -> Unit, onCance
                         state = state.next()
                     } else if (!saving) {
                         saving = true
-                        finalPermissions.launch(
-                            buildList {
-                                add(Manifest.permission.ACCESS_COARSE_LOCATION)
-                                add(Manifest.permission.ACCESS_FINE_LOCATION)
-                                if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-                            }.toTypedArray()
-                        )
+                        // En modification, les permissions ont déjà été demandées à la première ouverture.
+                        if (state.editing) {
+                            finish()
+                        } else {
+                            finalPermissions.launch(
+                                buildList {
+                                    add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                    add(Manifest.permission.ACCESS_FINE_LOCATION)
+                                    if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+                                }.toTypedArray()
+                            )
+                        }
                     }
                 },
                 enabled = state.canContinue && !saving,
