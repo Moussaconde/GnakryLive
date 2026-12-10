@@ -67,6 +67,8 @@ android {
     lint {
         abortOnError = true
         warningsAsErrors = false
+        // Toutes les alertes lint dans le journal de la CI.
+        textReport = true
     }
 }
 

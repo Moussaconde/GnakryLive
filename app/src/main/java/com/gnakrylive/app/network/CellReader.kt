@@ -1,5 +1,6 @@
 package com.gnakrylive.app.network
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
 import android.telephony.CellInfo
@@ -60,9 +61,12 @@ class CellReader(private val context: Context) {
         return CellSnapshot(operator, mccMnc, techOf(best), best.dbm.takeIf { it != CellInfo.UNAVAILABLE }, best.level)
     }
 
+    // Android 8–9 uniquement : getNetworkType() n'y exige aucune permission
+    // (READ_PHONE_STATE n'est requis qu'à partir d'Android 11). Ceinture et bretelles : runCatching.
+    @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
     private fun readLegacy(tm: TelephonyManager, operator: String?, mccMnc: String?): CellSnapshot {
-        val tech = techOfNetworkType(tm.networkType)
+        val tech = runCatching { techOfNetworkType(tm.networkType) }.getOrDefault("unknown")
         val level = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tm.signalStrength?.level else null
         return CellSnapshot(operator, mccMnc, tech, null, level)
     }
