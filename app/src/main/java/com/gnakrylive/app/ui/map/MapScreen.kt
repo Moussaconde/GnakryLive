@@ -120,6 +120,7 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
                 snackbar.showSnackbar((if (e.agree) "👍 " else "👎 ") + res.getString(R.string.vote_thanks))
             }
             UiEvent.AlreadyVoted -> snackbar.showSnackbar("✔️ " + res.getString(R.string.vote_already))
+            UiEvent.OwnReport -> snackbar.showSnackbar("🙋 " + res.getString(R.string.vote_own_report))
             UiEvent.OutsideCity -> snackbar.showSnackbar("🗺️ " + res.getString(R.string.report_outside_city))
             is UiEvent.TooSoon -> snackbar.showSnackbar("⏳ " + res.getString(R.string.report_too_soon, e.waitSeconds))
         }
@@ -147,7 +148,8 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
             Box(Modifier.weight(1f))
             SnackbarHost(snackbar)
             selected?.let { r -> VoteCard(r, onVote = vm::vote, onClose = vm::dismissReport) }
-            layers.focus?.let { focus ->
+            // La bulle de vote remplace le panneau du bas tant qu'elle est ouverte (petits écrans).
+            layers.focus?.takeIf { selected == null }?.let { focus ->
                 Surface(shape = RoundedCornerShape(20.dp), tonalElevation = 4.dp, shadowElevation = 6.dp) {
                     Box(Modifier.padding(12.dp).testTag("panel-${focus.name.lowercase()}")) {
                         when (focus) {

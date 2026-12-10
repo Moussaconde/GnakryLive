@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gnakrylive.app.domain.NetworkScore
 import com.gnakrylive.app.domain.PowerStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,6 +28,7 @@ class LiveStateParserTest {
         assertEquals(mapOf("Madina" to PowerStatus(true, 1796915300)), s.power)
         assertEquals(3L, s.reports.single().id)
         assertTrue(s.reports.single().confirmed)
+        assertFalse(s.reports.single().mine) // « me » absent = pas à moi
         assertEquals(NetworkScore(3.1, 140, 2300), s.network["Madina"]!!["Orange GN"])
     }
 

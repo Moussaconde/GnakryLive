@@ -10,6 +10,8 @@ import com.gnakrylive.app.domain.ReportType
 import com.gnakrylive.app.work.Schedules
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
 /**
@@ -54,13 +56,15 @@ class ReportRepository(
      * « Toujours bouché ? oui / non ». Une seule réponse par signalement depuis ce téléphone
      * (le serveur l'impose aussi). Renvoie false si j'avais déjà répondu.
      */
-    suspend fun vote(reportId: Long, agree: Boolean, now: Long = System.currentTimeMillis()): Boolean {
+    suspend fun vote(reportId: Long, agree: Boolean, now: Long = System.currentTimeMillis()): Boolean = voteLock.withLock {
         if (hasVoted(reportId)) return false
         db.outbox().addVote(PendingVote(UUID.randomUUID().toString(), reportId, agree, now))
         settings.votedReports = settings.votedReports + reportId
         Schedules.syncNow(context)
-        return true
+        true
     }
+
+    private val voteLock = Mutex()
 
     /** Dernier état connu (cache), disponible sans réseau. */
     fun cachedState(): LiveState = settings.lastLiveStateJson

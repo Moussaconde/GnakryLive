@@ -44,6 +44,7 @@ sealed interface UiEvent {
     /** Réponse « toujours là ? » enregistrée ; [agree] = oui. */
     data class Voted(val agree: Boolean) : UiEvent
     data object AlreadyVoted : UiEvent
+    data object OwnReport : UiEvent
 }
 
 data class SpeedUi(val running: Boolean = false, val text: String? = null)
@@ -81,8 +82,14 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectReport(id: Long) {
         val r = _state.value.reports.firstOrNull { it.id == id } ?: return
-        if (repo.hasVoted(id)) {
-            _events.trySend(UiEvent.AlreadyVoted)
+        val refusal = when {
+            r.mine -> UiEvent.OwnReport
+            repo.hasVoted(id) -> UiEvent.AlreadyVoted
+            else -> null
+        }
+        if (refusal != null) {
+            _selected.value = null
+            _events.trySend(refusal)
             return
         }
         _selected.value = r
@@ -94,8 +101,13 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
         val r = _selected.value ?: return
         _selected.value = null
         viewModelScope.launch {
-            val event = runCatching { repo.vote(r.id, agree, clock()) }
-                .fold({ ok -> if (ok) UiEvent.Voted(agree) else UiEvent.AlreadyVoted }, { UiEvent.Failed })
+            val event = try {
+                if (repo.vote(r.id, agree, clock())) UiEvent.Voted(agree) else UiEvent.AlreadyVoted
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                UiEvent.Failed
+            }
             _events.send(event)
         }
     }
@@ -143,6 +155,13 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun stopRefreshing() { refreshJob?.cancel() }
+
+    init {
+        // La bulle se ferme si son signalement a disparu de la carte (expiré, démenti).
+        viewModelScope.launch {
+            _state.collect { s -> _selected.value?.let { sel -> if (s.reports.none { it.id == sel.id }) _selected.value = null } }
+        }
+    }
 
     init {
         // Dès qu'un envoi réussit (la file diminue), on recharge l'état : mon signalement

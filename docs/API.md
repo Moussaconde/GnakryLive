@@ -37,7 +37,9 @@ Réponse (exemple) :
   "t": 1796915300,
   "axes":   { "route-le-prince": "red" },
   "power":  { "Madina": { "s": "on", "since": 1796915300 } },
-  "reports": [ { "id": 3, "type": "traffic_jam", "lat": 9.6105, "lon": -13.6395, "ok": true } ],
+  "reports": [ { "id": 3, "type": "traffic_jam", "lat": 9.6105, "lon": -13.6395, "ok": true, "me": false } ],
   "network": { "Madina": { "Orange GN": { "lvl": 3.1, "n": 140, "kbps": 2300 } } }
 }
 ```
+
+`ok` : signalement confirmé ; `me` : signalement de l'appelant (on ne lui propose pas de le confirmer).

@@ -31,7 +31,8 @@ class VoteFlowTest {
         // État de la ville en cache : un bouchon (id 42) et une coupure (id 7).
         app.settings.lastLiveStateJson = """
             {"reports":[{"id":42,"type":"traffic_jam","lat":9.6,"lon":-13.62,"ok":true},
-                        {"id":7,"type":"power_off","lat":9.55,"lon":-13.65,"ok":false}]}
+                        {"id":7,"type":"power_off","lat":9.55,"lon":-13.65,"ok":false},
+                        {"id":9,"type":"accident","lat":9.58,"lon":-13.63,"ok":false,"me":true}]}
         """
         app.settings.votedReports = emptyList()
         vm = MapViewModel(app)
@@ -79,6 +80,31 @@ class VoteFlowTest {
     }
 
     @Test
+    fun myOwnReportIsNotOfferedForVote() {
+        compose.runOnIdle { vm.selectReport(9) }
+        compose.onNodeWithTag("vote-card").assertDoesNotExist()
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasText("C'est ton signalement", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun alreadyVotedReportClosesAnOpenCard() {
+        app.settings.votedReports = listOf(42L)
+        compose.runOnIdle { vm.selectReport(7) }
+        compose.onNodeWithTag("vote-card").assertExists()
+        compose.runOnIdle { vm.selectReport(42) }
+        compose.onNodeWithTag("vote-card").assertDoesNotExist()
+    }
+
+    @Test
+    fun voteCardReplacesBottomPanel() {
+        compose.onNodeWithTag("panel-traffic").assertExists()
+        compose.runOnIdle { vm.selectReport(42) }
+        compose.onNodeWithTag("panel-traffic").assertDoesNotExist()
+    }
+
+    @Test
     fun unknownReportIsIgnored() {
         compose.runOnIdle { vm.selectReport(999) }
         compose.onNodeWithTag("vote-card").assertDoesNotExist()
@@ -86,7 +112,7 @@ class VoteFlowTest {
 
     @Test
     fun everyReportTypeHasAQuestion() {
-        listOf("traffic_jam", "accident", "flooded", "police", "road_clear", "power_off", "power_on").forEach {
+        com.gnakrylive.app.domain.ReportType.entries.map { it.code }.forEach {
             assert(voteQuestion(it) != R.string.vote_q_generic) { it }
         }
     }

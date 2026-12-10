@@ -36,6 +36,7 @@
     <string name="vote_yes">Oui</string>
     <string name="vote_no">Non</string>
     <string name="vote_thanks">Merci, ta réponse aide tout le monde</string>
+    <string name="vote_own_report">C\'est ton signalement : les autres vont le confirmer</string>
     <string name="vote_already">Tu as déjà répondu pour ce signalement</string>
 
     <!-- Retours -->
