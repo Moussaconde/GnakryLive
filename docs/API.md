@@ -44,11 +44,3 @@ Réponse (exemple) :
 
 `ok` : signalement confirmé ; `me` : signalement de l'appelant (on ne lui propose pas de le confirmer).
 
-## `get_power_status(keys text[])`
-
-Appelée en arrière-plan (≈ 1 fois par heure, seulement avec réseau) pour l'alerte « 💡 Le courant est revenu ».
-`keys` : ids des quartiers favoris (10 au plus). Réponse : uniquement les quartiers demandés ayant un état de moins de 24 h.
-
-```json
-{ "madina": { "s": "on", "since": 1796915300 } }
-```

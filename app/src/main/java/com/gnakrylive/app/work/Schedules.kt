@@ -18,7 +18,6 @@ import java.util.concurrent.TimeUnit
 object Schedules {
     private const val SYNC = "sync"
     private const val MEASURE = "network-measure"
-    private const val POWER = "power-watch"
 
     /** Envoie la file d'attente dès qu'une connexion est disponible. */
     fun syncNow(context: Context) {
@@ -40,17 +39,5 @@ object Schedules {
 
     fun disableNetworkMeasure(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(MEASURE)
-    }
-
-    /**
-     * Alerte « courant revenu » : une vérification par heure environ, seulement avec réseau
-     * (≈ 0,5 Ko par appel, soit moins de 0,5 Mo par mois). Rien n'est appelé sans quartier favori.
-     */
-    fun enablePowerWatch(context: Context) {
-        val req = PeriodicWorkRequestBuilder<PowerWatchWorker>(1, TimeUnit.HOURS, 20, TimeUnit.MINUTES)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 5, TimeUnit.MINUTES)
-            .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(POWER, ExistingPeriodicWorkPolicy.KEEP, req)
     }
 }
