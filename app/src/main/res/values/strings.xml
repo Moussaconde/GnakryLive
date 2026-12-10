@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Conakry en direct</string>
+
+    <!-- Couches -->
+    <string name="layer_traffic">Trafic</string>
+    <string name="layer_power">Courant</string>
+    <string name="layer_network">Réseau</string>
+
+    <!-- Signalements trafic -->
+    <string name="report_traffic_jam">Bouchon</string>
+    <string name="report_accident">Accident</string>
+    <string name="report_flooded">Route inondée</string>
+    <string name="report_police">Contrôle</string>
+    <string name="report_road_clear">Route dégagée</string>
+
+    <!-- Électricité -->
+    <string name="report_power_off">Courant coupé</string>
+    <string name="report_power_on">Courant revenu</string>
+
+    <!-- Réseau -->
+    <string name="speedtest_button">Tester mon réseau</string>
+    <string name="speedtest_running">Test en cours…</string>
+    <string name="speedtest_result">%1$s · %2$s · %3$d kb/s</string>
+    <string name="speedtest_unavailable">Test indisponible pour le moment</string>
+
+    <!-- Retours -->
+    <string name="report_sent">Merci ! Signalement envoyé</string>
+    <string name="report_queued">Pas de réseau : envoi automatique dès le retour de la connexion</string>
+    <string name="pending_count">%1$d en attente d\'envoi</string>
+
+    <!-- Première ouverture -->
+    <string name="onboarding_title">Bienvenue</string>
+    <string name="onboarding_quartier">Ton quartier</string>
+    <string name="onboarding_quartier_hint">Ex. Kipé, Madina, Hamdallaye…</string>
+    <string name="onboarding_measure_title">Mesurer le réseau automatiquement ?</string>
+    <string name="onboarding_measure_body">Toutes les 30 minutes, l\'appli note ton opérateur, le type de réseau (2G/3G/4G) et la force du signal, rattachés à ton quartier. Aucun nom, aucun numéro, très peu de data. Tu peux arrêter quand tu veux.</string>
+    <string name="onboarding_measure_yes">Oui, j\'aide la carte</string>
+    <string name="onboarding_location">Autoriser la position (pour placer tes signalements)</string>
+    <string name="onboarding_start">Commencer</string>
+</resources>

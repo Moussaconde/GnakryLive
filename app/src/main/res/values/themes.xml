@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Thème système minimal : toute l'interface est en Compose. -->
+    <style name="Theme.ConakryEnDirect" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:statusBarColor">@color/brand</item>
+    </style>
+</resources>

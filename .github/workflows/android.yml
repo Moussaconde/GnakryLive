@@ -1,0 +1,64 @@
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['backend/**', 'docs/**', '**.md']
+  pull_request:
+    paths-ignore: ['backend/**', 'docs/**', '**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Valeurs de configuration lues par app/build.gradle.kts (Settings > Secrets and variables > Actions).
+      ORG_GRADLE_PROJECT_cedApiUrl: ${{ vars.CED_API_URL }}
+      ORG_GRADLE_PROJECT_cedAnonKey: ${{ secrets.CED_ANON_KEY }}
+      ORG_GRADLE_PROJECT_cedSpeedTestUrl: ${{ vars.CED_SPEEDTEST_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Tests unitaires
+        run: ./gradlew --stacktrace testDebugUnitTest
+
+      - name: Lint
+        run: ./gradlew lintDebug
+
+      - name: APK debug et release (R8)
+        run: ./gradlew assembleDebug assembleRelease
+
+      - name: Contrôle de la taille (budget 15 Mo installés)
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          SIZE=$(stat -c %s "$APK")
+          echo "APK release : $((SIZE / 1024)) Ko" | tee -a "$GITHUB_STEP_SUMMARY"
+          # L'APK compressé doit rester sous 8 Mo pour garder de la marge une fois installé.
+          if [ "$SIZE" -gt $((8 * 1024 * 1024)) ]; then
+            echo "::error::APK release au-dessus du budget de 8 Mo"; exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: app/build/outputs/apk/**/*.apk
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.html
+          retention-days: 7
