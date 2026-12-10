@@ -13,7 +13,7 @@ import java.io.File
 /** Vérifie le référentiel réellement embarqué dans l'APK. */
 @RunWith(AndroidJUnit4::class)
 class QuartierRepositoryTest {
-    private val catalog = ApplicationProvider.getApplicationContext<App>().quartiers
+    private val catalog get() = ApplicationProvider.getApplicationContext<App>().quartiers
 
     @Test
     fun assetLoadsWithUniqueIds() {

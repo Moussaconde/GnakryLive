@@ -25,7 +25,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,14 +36,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gnakrylive.app.R
 import com.gnakrylive.app.domain.Layer
 import com.gnakrylive.app.domain.ReportType
+import com.gnakrylive.app.map.MapLayers
 import com.gnakrylive.app.map.OsmMap
 import com.gnakrylive.app.ui.theme.Green
 import com.gnakrylive.app.ui.theme.Red
 
 @Composable
 fun MapScreen(vm: MapViewModel = viewModel()) {
-    val layer by vm.layer.collectAsStateWithLifecycle()
-    val state by vm.state.collectAsStateWithLifecycle()
+    val layers by vm.layers.collectAsStateWithLifecycle()
+    val marks by vm.marks.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
     val event by vm.events.collectAsStateWithLifecycle()
     val speed by vm.speed.collectAsStateWithLifecycle()
@@ -64,10 +67,11 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        OsmMap(state = state, layer = layer, modifier = Modifier.fillMaxSize())
+        // TODO(PR « Confirmer / démentir ») : onReportClick ouvrira la bulle « Toujours bouché ? oui / non ».
+        OsmMap(marks = marks, center = vm.center, modifier = Modifier.fillMaxSize().testTag("map"))
 
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
-            LayerChips(layer, vm::selectLayer)
+            LayerChips(layers, vm::selectLayer)
             if (pending > 0) {
                 Text(
                     stringResource(R.string.pending_count, pending),
@@ -77,11 +81,13 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
             }
             Box(Modifier.weight(1f))
             SnackbarHost(snackbar)
-            Surface(shape = RoundedCornerShape(20.dp), tonalElevation = 4.dp, shadowElevation = 6.dp) {
-                Box(Modifier.padding(12.dp)) {
-                    when (layer) {
-                        Layer.TRAFFIC, Layer.POWER -> ReportButtons(ReportType.of(layer), vm::report)
-                        Layer.NETWORK -> NetworkPanel(speed, vm)
+            layers.focus?.let { focus ->
+                Surface(shape = RoundedCornerShape(20.dp), tonalElevation = 4.dp, shadowElevation = 6.dp) {
+                    Box(Modifier.padding(12.dp).testTag("panel-${focus.name.lowercase()}")) {
+                        when (focus) {
+                            Layer.TRAFFIC, Layer.POWER -> ReportButtons(ReportType.of(focus), vm::report)
+                            Layer.NETWORK -> NetworkPanel(speed, vm)
+                        }
                     }
                 }
             }
@@ -89,15 +95,25 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
     }
 }
 
+/**
+ * Une puce par couche : appui = afficher la couche et ses boutons ;
+ * nouvel appui sur la couche déjà au premier plan = la masquer.
+ */
 @Composable
-private fun LayerChips(selected: Layer, onSelect: (Layer) -> Unit) {
+private fun LayerChips(layers: MapLayers, onSelect: (Layer) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(
             Layer.TRAFFIC to ("🚦 " + stringResource(R.string.layer_traffic)),
             Layer.POWER to ("💡 " + stringResource(R.string.layer_power)),
             Layer.NETWORK to ("📶 " + stringResource(R.string.layer_network)),
         ).forEach { (l, label) ->
-            FilterChip(selected = selected == l, onClick = { onSelect(l) }, label = { Text(label) })
+            val visible = l in layers.visible
+            FilterChip(
+                selected = visible,
+                onClick = { onSelect(l) },
+                label = { Text(label, fontWeight = if (layers.focus == l) FontWeight.Bold else null) },
+                modifier = Modifier.testTag("layer-${l.name.lowercase()}"),
+            )
         }
     }
 }

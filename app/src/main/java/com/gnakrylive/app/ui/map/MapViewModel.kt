@@ -8,6 +8,9 @@ import com.gnakrylive.app.domain.Layer
 import com.gnakrylive.app.domain.LiveState
 import com.gnakrylive.app.domain.ReportType
 import com.gnakrylive.app.location.LocationProvider
+import com.gnakrylive.app.map.MapLayers
+import com.gnakrylive.app.map.MapMark
+import com.gnakrylive.app.map.MapMarks
 import com.gnakrylive.app.network.CellReader
 import com.gnakrylive.app.network.SpeedTest
 import com.gnakrylive.app.work.Schedules
@@ -17,9 +20,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.osmdroid.util.GeoPoint
 
 sealed interface UiEvent {
     data object Sent : UiEvent
@@ -32,11 +37,18 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as App
     private val repo = app.reports
 
-    private val _layer = MutableStateFlow(Layer.TRAFFIC)
-    val layer: StateFlow<Layer> = _layer.asStateFlow()
+    private val _layers = MutableStateFlow(MapLayers.decode(app.settings.mapLayers))
+    val layers: StateFlow<MapLayers> = _layers.asStateFlow()
 
     private val _state = MutableStateFlow(repo.cachedState())
     val state: StateFlow<LiveState> = _state.asStateFlow()
+
+    /** Éléments à dessiner, recalculés quand l'état ou les couches changent. */
+    val marks: StateFlow<List<MapMark>> = combine(_state, _layers) { s, l -> MapMarks.build(s, l.visible, app.quartiers) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Centre de la carte à l'ouverture : le quartier de l'usager. */
+    val center: GeoPoint? = app.quartiers.resolve(app.settings.quartier)?.let { GeoPoint(it.lat, it.lon) }
 
     val pending: StateFlow<Int> = repo.pendingCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
@@ -48,7 +60,10 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
 
     private var refreshJob: Job? = null
 
-    fun selectLayer(l: Layer) { _layer.value = l }
+    fun selectLayer(l: Layer) {
+        _layers.value = _layers.value.select(l)
+        app.settings.mapLayers = _layers.value.encode()
+    }
 
     /** Rafraîchit l'état toutes les 2 min tant que l'écran est visible (≈ 3 Ko par appel). */
     fun startRefreshing() {

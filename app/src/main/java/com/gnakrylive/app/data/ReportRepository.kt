@@ -5,7 +5,6 @@ import com.gnakrylive.app.data.local.AppDatabase
 import com.gnakrylive.app.data.local.PendingReport
 import com.gnakrylive.app.data.local.PendingVote
 import com.gnakrylive.app.data.remote.ApiClient
-import com.gnakrylive.app.domain.LiveReport
 import com.gnakrylive.app.domain.LiveState
 import com.gnakrylive.app.domain.ReportType
 import com.gnakrylive.app.work.Schedules
@@ -47,29 +46,18 @@ class ReportRepository(
     }
 
     /** Dernier état connu (cache), disponible sans réseau. */
-    fun cachedState(): LiveState = settings.lastLiveStateJson?.let { runCatching { parse(it) }.getOrNull() } ?: LiveState.EMPTY
+    fun cachedState(): LiveState = settings.lastLiveStateJson
+        ?.let { runCatching { LiveStateParser.parse(it, settings.lastLiveStateAt) }.getOrNull() } ?: LiveState.EMPTY
 
     /** Une requête de quelques Ko (gzip) ; appelée seulement quand l'appli est à l'écran. */
     suspend fun refreshState(): LiveState {
         if (!api.isConfigured) return cachedState()
         val raw = api.rpc("get_live_state")
+        val now = System.currentTimeMillis()
+        val state = LiveStateParser.parse(raw, now)
         settings.lastLiveStateJson = raw
-        return parse(raw)
-    }
-
-    private fun parse(raw: String): LiveState {
-        val o = JSONObject(raw)
-        val axes = o.optJSONObject("axes")?.let { a -> a.keys().asSequence().associateWith { a.getString(it) } }.orEmpty()
-        val power = o.optJSONObject("power")?.let { p ->
-            p.keys().asSequence().associateWith { p.getJSONObject(it).optString("s") == "on" }
-        }.orEmpty()
-        val reports = o.optJSONArray("reports")?.let { arr ->
-            (0 until arr.length()).map { i ->
-                val r = arr.getJSONObject(i)
-                LiveReport(r.getLong("id"), r.getString("type"), r.getDouble("lat"), r.getDouble("lon"), r.optBoolean("ok"))
-            }
-        }.orEmpty()
-        return LiveState(System.currentTimeMillis(), axes, power, reports)
+        settings.lastLiveStateAt = now
+        return state
     }
 
     companion object {
