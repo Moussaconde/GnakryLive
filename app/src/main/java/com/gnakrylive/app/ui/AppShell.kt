@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -137,7 +138,8 @@ fun AppShell(onEditPlaces: () -> Unit, vm: MapViewModel = viewModel(), initialTa
                     Tab.FAVORITES -> FavoritesScreen(vm, onEditPlaces = onEditPlaces, onOpenPlace = { push("place:$it") })
                 }
             }
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(12.dp))
+            // En haut, sous la barre de titre : le message ne cache jamais le gros bouton d'action du bas.
+            SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 64.dp))
         }
         NavigationBar(containerColor = Navy, modifier = Modifier.testTag("tabs")) {
             Tab.entries.forEach { t ->
