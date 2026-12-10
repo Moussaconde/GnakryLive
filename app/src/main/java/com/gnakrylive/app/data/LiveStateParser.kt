@@ -29,7 +29,7 @@ object LiveStateParser {
             (0 until arr.length()).mapNotNull { i ->
                 val r = arr.optJSONObject(i) ?: return@mapNotNull null
                 runCatching {
-                    LiveReport(r.getLong("id"), r.getString("type"), r.getDouble("lat"), r.getDouble("lon"), r.optBoolean("ok"))
+                    LiveReport(r.getLong("id"), r.getString("type"), r.getDouble("lat"), r.getDouble("lon"), r.optBoolean("ok"), r.optBoolean("me"))
                 }.getOrNull()
             }
         }.orEmpty()

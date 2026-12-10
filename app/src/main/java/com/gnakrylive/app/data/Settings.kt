@@ -31,6 +31,11 @@ class Settings(context: Context) {
         get() = p.getLong("token_expires_at", 0)
         set(v) = p.edit { putLong("token_expires_at", v) }
 
+    /** Signalements auxquels j'ai déjà répondu « oui / non » (les plus récents, au plus 300). */
+    var votedReports: List<Long>
+        get() = p.getString("voted_reports", null)?.split(",")?.mapNotNull { it.toLongOrNull() }.orEmpty()
+        set(v) = p.edit { putString("voted_reports", v.takeLast(300).joinToString(",")) }
+
     /** Couches de la carte choisies par l'usager (voir MapLayers.encode). */
     var mapLayers: String?
         get() = p.getString("map_layers", null)

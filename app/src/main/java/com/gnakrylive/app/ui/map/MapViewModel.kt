@@ -41,6 +41,10 @@ sealed interface UiEvent {
     data object OutsideCity : UiEvent
     data class TooSoon(val waitSeconds: Int) : UiEvent
     data object Failed : UiEvent
+    /** Réponse « toujours là ? » enregistrée ; [agree] = oui. */
+    data class Voted(val agree: Boolean) : UiEvent
+    data object AlreadyVoted : UiEvent
+    data object OwnReport : UiEvent
 }
 
 data class SpeedUi(val running: Boolean = false, val text: String? = null)
@@ -71,6 +75,42 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     /** Éléments à dessiner, recalculés quand l'état, les couches ou mes signalements changent. */
     val marks: StateFlow<List<MapMark>> = combine(_state, _layers, mine) { s, l, m -> MapMarks.build(s, l.visible, app.quartiers, m) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Signalement touché sur la carte : la bulle « Toujours bouché ? oui / non » s'affiche. */
+    private val _selected = MutableStateFlow<LiveReport?>(null)
+    val selected: StateFlow<LiveReport?> = _selected.asStateFlow()
+
+    fun selectReport(id: Long) {
+        val r = _state.value.reports.firstOrNull { it.id == id } ?: return
+        val refusal = when {
+            r.mine -> UiEvent.OwnReport
+            repo.hasVoted(id) -> UiEvent.AlreadyVoted
+            else -> null
+        }
+        if (refusal != null) {
+            _selected.value = null
+            _events.trySend(refusal)
+            return
+        }
+        _selected.value = r
+    }
+
+    fun dismissReport() { _selected.value = null }
+
+    fun vote(agree: Boolean) {
+        val r = _selected.value ?: return
+        _selected.value = null
+        viewModelScope.launch {
+            val event = try {
+                if (repo.vote(r.id, agree, clock())) UiEvent.Voted(agree) else UiEvent.AlreadyVoted
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                UiEvent.Failed
+            }
+            _events.send(event)
+        }
+    }
 
     /** Type en cours de signalement (recherche de la position) : boutons désactivés pendant ce temps. */
     private val _reporting = MutableStateFlow<ReportType?>(null)
@@ -115,6 +155,13 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun stopRefreshing() { refreshJob?.cancel() }
+
+    init {
+        // La bulle se ferme si son signalement a disparu de la carte (expiré, démenti).
+        viewModelScope.launch {
+            _state.collect { s -> _selected.value?.let { sel -> if (s.reports.none { it.id == sel.id }) _selected.value = null } }
+        }
+    }
 
     init {
         // Dès qu'un envoi réussit (la file diminue), on recharge l'état : mon signalement

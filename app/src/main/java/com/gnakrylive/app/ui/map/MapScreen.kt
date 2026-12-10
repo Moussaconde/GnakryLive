@@ -34,6 +34,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gnakrylive.app.R
 import com.gnakrylive.app.domain.Layer
+import com.gnakrylive.app.domain.LiveReport
 import com.gnakrylive.app.domain.ReportType
 import com.gnakrylive.app.map.MapLayers
 import com.gnakrylive.app.map.OsmMap
@@ -71,6 +73,7 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
     }
 
     val reporting by vm.reporting.collectAsStateWithLifecycle()
+    val selected by vm.selected.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     // Type à re-signaler si l'usager accorde la position depuis le message.
@@ -112,6 +115,12 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
                 }
             }
             UiEvent.Failed -> snackbar.showSnackbar("⚠️ " + res.getString(R.string.report_failed))
+            is UiEvent.Voted -> {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                snackbar.showSnackbar((if (e.agree) "👍 " else "👎 ") + res.getString(R.string.vote_thanks))
+            }
+            UiEvent.AlreadyVoted -> snackbar.showSnackbar("✔️ " + res.getString(R.string.vote_already))
+            UiEvent.OwnReport -> snackbar.showSnackbar("🙋 " + res.getString(R.string.vote_own_report))
             UiEvent.OutsideCity -> snackbar.showSnackbar("🗺️ " + res.getString(R.string.report_outside_city))
             is UiEvent.TooSoon -> snackbar.showSnackbar("⏳ " + res.getString(R.string.report_too_soon, e.waitSeconds))
         }
@@ -125,8 +134,7 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        // TODO(PR « Confirmer / démentir ») : onReportClick ouvrira la bulle « Toujours bouché ? oui / non ».
-        OsmMap(marks = marks, center = vm.center, modifier = Modifier.fillMaxSize().testTag("map"))
+        OsmMap(marks = marks, center = vm.center, modifier = Modifier.fillMaxSize().testTag("map"), onReportClick = vm::selectReport)
 
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
             LayerChips(layers, vm::selectLayer)
@@ -139,7 +147,9 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
             }
             Box(Modifier.weight(1f))
             SnackbarHost(snackbar)
-            layers.focus?.let { focus ->
+            selected?.let { r -> VoteCard(r, onVote = vm::vote, onClose = vm::dismissReport) }
+            // La bulle de vote remplace le panneau du bas tant qu'elle est ouverte (petits écrans).
+            layers.focus?.takeIf { selected == null }?.let { focus ->
                 Surface(shape = RoundedCornerShape(20.dp), tonalElevation = 4.dp, shadowElevation = 6.dp) {
                     Box(Modifier.padding(12.dp).testTag("panel-${focus.name.lowercase()}")) {
                         when (focus) {
@@ -220,5 +230,55 @@ private fun NetworkPanel(speed: SpeedUi, vm: MapViewModel) {
         }
         speed.text?.let { Text(it, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
         // TODO(MVP) : note de chaque opérateur dans le quartier sur 7 jours (state.network).
+    }
+}
+
+/** Question posée selon le type : « Toujours bouché ? », « Toujours coupé ? »… */
+fun voteQuestion(type: String): Int = when (type) {
+    "traffic_jam" -> R.string.vote_q_traffic_jam
+    "accident" -> R.string.vote_q_accident
+    "flooded" -> R.string.vote_q_flooded
+    "police" -> R.string.vote_q_police
+    "road_clear" -> R.string.vote_q_road_clear
+    "power_off" -> R.string.vote_q_power_off
+    "power_on" -> R.string.vote_q_power_on
+    else -> R.string.vote_q_generic
+}
+
+/** Bulle de confirmation : deux très gros boutons, utilisables sans lire. */
+@Composable
+private fun VoteCard(report: LiveReport, onVote: (Boolean) -> Unit, onClose: () -> Unit) {
+    val icon = ReportType.entries.firstOrNull { it.code == report.type }?.icon ?: "❓"
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        tonalElevation = 6.dp,
+        shadowElevation = 8.dp,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("vote-card"),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(icon, fontSize = 32.sp)
+                Text(
+                    stringResource(voteQuestion(report.type)),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f).padding(start = 12.dp),
+                )
+                TextButton(onClick = onClose, modifier = Modifier.testTag("vote-close")) { Text("✕", fontSize = 22.sp) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = { onVote(true) },
+                    modifier = Modifier.weight(1f).height(72.dp).testTag("vote-yes"),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Green),
+                ) { Text("👍 " + stringResource(R.string.vote_yes), fontSize = 20.sp) }
+                Button(
+                    onClick = { onVote(false) },
+                    modifier = Modifier.weight(1f).height(72.dp).testTag("vote-no"),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Red),
+                ) { Text("👎 " + stringResource(R.string.vote_no), fontSize = 20.sp) }
+            }
+        }
     }
 }

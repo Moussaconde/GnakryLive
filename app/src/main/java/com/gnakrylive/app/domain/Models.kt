@@ -52,4 +52,6 @@ data class LiveReport(
     val lat: Double,
     val lon: Double,
     val confirmed: Boolean,
+    /** Mon propre signalement (on ne me demande pas de le confirmer). */
+    val mine: Boolean = false,
 )

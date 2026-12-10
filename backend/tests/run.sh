@@ -11,6 +11,8 @@ trap '"$BIN/pg_ctl" -D "$DIR" stop >/dev/null; rm -rf "$DIR"' EXIT
 PSQL=(psql -h "$DIR" -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q)
 "${PSQL[@]}" -f "$HERE/supabase_stubs.sql"
 "${PSQL[@]}" -f "$HERE/../supabase/migrations/20261210000000_init.sql"
+"${PSQL[@]}" -f "$HERE/../supabase/migrations/20261210000300_live_state_mine.sql"
 "${PSQL[@]}" -f "$HERE/../supabase/referentiel/quartiers.sql"
 "${PSQL[@]}" -f "$HERE/quartiers_test.sql"
 "${PSQL[@]}" -f "$HERE/smoke_test.sql"
+"${PSQL[@]}" -f "$HERE/live_state_mine_test.sql"

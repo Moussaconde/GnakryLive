@@ -24,6 +24,21 @@
     <string name="speedtest_result">%1$s · %2$s · %3$d kb/s</string>
     <string name="speedtest_unavailable">Test indisponible pour le moment</string>
 
+    <!-- Confirmer / démentir -->
+    <string name="vote_q_traffic_jam">Toujours bouché ?</string>
+    <string name="vote_q_accident">L\'accident est toujours là ?</string>
+    <string name="vote_q_flooded">Toujours inondée ?</string>
+    <string name="vote_q_police">Le contrôle est toujours là ?</string>
+    <string name="vote_q_road_clear">La route est toujours dégagée ?</string>
+    <string name="vote_q_power_off">Le courant est toujours coupé ?</string>
+    <string name="vote_q_power_on">Le courant est toujours là ?</string>
+    <string name="vote_q_generic">C\'est toujours vrai ?</string>
+    <string name="vote_yes">Oui</string>
+    <string name="vote_no">Non</string>
+    <string name="vote_thanks">Merci, ta réponse aide tout le monde</string>
+    <string name="vote_own_report">C\'est ton signalement : les autres vont le confirmer</string>
+    <string name="vote_already">Tu as déjà répondu pour ce signalement</string>
+
     <!-- Retours -->
     <string name="report_sent">Merci ! Signalement envoyé</string>
     <string name="report_queued">Pas de réseau : envoi automatique dès le retour de la connexion</string>
