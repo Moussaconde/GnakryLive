@@ -7,6 +7,7 @@ import com.gnakrylive.app.data.local.AppDatabase
 import com.gnakrylive.app.data.remote.ApiClient
 import com.gnakrylive.app.data.ReportRepository
 import com.gnakrylive.app.map.MapConfig
+import com.gnakrylive.app.notify.Notifications
 import com.gnakrylive.app.work.Schedules
 
 /**
@@ -24,6 +25,8 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         MapConfig.init(this)
+        Notifications.createChannels(this)
+        if (settings.onboarded) Schedules.enablePowerWatch(this)
         if (settings.networkMeasureConsent) Schedules.enableNetworkMeasure(this)
     }
 }

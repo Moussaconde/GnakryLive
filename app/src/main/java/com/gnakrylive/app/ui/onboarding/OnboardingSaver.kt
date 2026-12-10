@@ -23,6 +23,7 @@ class OnboardingSaver(private val app: App) {
         app.settings.quartier = state.quartierId
         app.settings.networkMeasureConsent = state.measureConsent
         if (state.measureConsent) Schedules.enableNetworkMeasure(app) else Schedules.disableNetworkMeasure(app)
+        Schedules.enablePowerWatch(app)
         // En dernier : si l'appli est tuée avant, la première ouverture sera simplement reproposée.
         app.settings.onboarded = true
     }

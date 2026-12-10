@@ -47,6 +47,9 @@ sealed interface UiEvent {
     data object OwnReport : UiEvent
 }
 
+/** [status] null = aucune info récente pour ce quartier. */
+data class PowerHere(val quartier: String, val status: com.gnakrylive.app.domain.PowerStatus?)
+
 data class SpeedUi(val running: Boolean = false, val text: String? = null)
 
 class MapViewModel(application: Application) : AndroidViewModel(application) {
@@ -111,6 +114,11 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
             _events.send(event)
         }
     }
+
+    /** Le courant dans mon quartier, affiché en tête du panneau « Courant ». */
+    val powerHere: StateFlow<PowerHere?> = _state.map { s ->
+        app.quartiers.resolve(app.settings.quartier)?.let { q -> PowerHere(q.nom, s.power[q.id]) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Type en cours de signalement (recherche de la position) : boutons désactivés pendant ce temps. */
     private val _reporting = MutableStateFlow<ReportType?>(null)
