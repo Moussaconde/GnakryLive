@@ -28,5 +28,13 @@ begin
   assert has_function_privilege('service_role', 'public.take_power_pushes(int)', 'execute'), 'serveur autorisé';
   assert not has_table_privilege('authenticated', 'public.power_push_queue', 'select')
       or exists (select 1 from pg_class where relname = 'power_push_queue' and relrowsecurity), 'file protégée';
+  -- Quartier déclaré en texte libre par une ancienne version : publié sous l'id du référentiel.
+  delete from public.power_push_queue;
+  insert into public.power_status (quartier_key, is_on, since)
+    select upper(nom), false, now() from public.quartiers order by id limit 1;
+  update public.power_status set is_on = true, since = now()
+    where quartier_key = (select upper(nom) from public.quartiers order by id limit 1);
+  assert (select quartier_key from public.power_push_queue) = (select id from public.quartiers order by id limit 1),
+    'nom libre -> id';
   raise notice 'OK : file d''alertes « courant revenu »';
 end $$;

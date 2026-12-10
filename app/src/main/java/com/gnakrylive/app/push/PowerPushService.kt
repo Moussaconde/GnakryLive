@@ -17,9 +17,7 @@ class PowerPushService : FirebaseMessagingService() {
 
     /** Nouveau jeton : on se réabonne à tout, par sécurité. */
     override fun onNewToken(token: String) {
-        val app = application as App
-        app.settings.pushTopics = emptySet()
-        runBlocking { Push.syncTopics(app.settings, app.db.favorites().list(), Push.fcm) }
+        (application as App).syncPushTopics(reset = true)
     }
 }
 

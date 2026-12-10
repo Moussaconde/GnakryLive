@@ -12,4 +12,6 @@ select cron.schedule('notify-power', '* * * * *', $$
       'x-notify-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'notify_power_secret')),
     body := '{}'::jsonb)
   where public.power_pushes_pending()
+    -- secrets pas encore créés : on n'appelle rien (sinon erreur chaque minute)
+    and exists (select 1 from vault.decrypted_secrets where name = 'notify_power_url')
 $$);

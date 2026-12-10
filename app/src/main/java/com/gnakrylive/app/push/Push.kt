@@ -8,6 +8,8 @@ import com.gnakrylive.app.domain.PowerAlerts
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Abonnement / désabonnement à un sujet ; remplaçable dans les tests. */
 interface TopicClient {
@@ -49,9 +51,15 @@ object Push {
         override fun unsubscribe(topic: String) { FirebaseMessaging.getInstance().unsubscribeFromTopic(topic) }
     }
 
-    /** Aligne les abonnements sur les favoris : abonne aux nouveaux, désabonne des anciens. */
-    fun syncTopics(settings: Settings, favorites: List<Favorite>, client: TopicClient) {
-        val wanted = PowerAlerts.topics(favorites)
+    private val syncLock = Mutex()
+
+    /**
+     * Aligne les abonnements sur les favoris : abonne aux nouveaux, désabonne des anciens.
+     * [reset] = tout reprendre de zéro (nouveau jeton). Un seul alignement à la fois.
+     */
+    suspend fun syncTopics(settings: Settings, favorites: suspend () -> List<Favorite>, client: TopicClient, reset: Boolean = false) = syncLock.withLock {
+        if (reset) settings.pushTopics = emptySet()
+        val wanted = PowerAlerts.topics(favorites())
         val current = settings.pushTopics
         (wanted - current).forEach(client::subscribe)
         (current - wanted).forEach(client::unsubscribe)

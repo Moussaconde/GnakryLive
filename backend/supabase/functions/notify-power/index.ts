@@ -33,10 +33,12 @@ Deno.serve(async (req) => {
     return new Response("refusé", { status: 401 });
   }
   const sa: ServiceAccount = JSON.parse(Deno.env.get("FCM_SERVICE_ACCOUNT") ?? "{}");
+  // Jeton Google d'abord : si Firebase est mal configuré, les alertes restent dans la file
+  // (take_power_pushes les marque « envoyées » dès qu'on les prend).
+  const token = await accessToken(sa);
   const pushes = await takePushes();
   if (pushes.length === 0) return Response.json({ sent: 0 });
 
-  const token = await accessToken(sa);
   let sent = 0;
   for (const p of pushes) {
     const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {

@@ -31,9 +31,15 @@ class App : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Réaligne les abonnements push sur les favoris (après l'accueil, après une modification). */
-    fun syncPushTopics() {
+    fun syncPushTopics(reset: Boolean = false) {
         if (!Push.init(this)) return
-        appScope.launch { runCatching { Push.syncTopics(settings, db.favorites().list(), Push.fcm) } }
+        appScope.launch {
+            try {
+                Push.syncTopics(settings, { db.favorites().list() }, Push.fcm, reset)
+            } catch (e: Exception) {
+                // Base ou Firebase indisponible : on réessaiera au prochain démarrage.
+            }
+        }
     }
 
     override fun onCreate() {

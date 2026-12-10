@@ -1,4 +1,4 @@
--- Alerte « 💡 Le courant est revenu » par notification push.
+-- Alerte « 💡 Le courant est revenu » par notification push (remplace le TODO de evaluate_report).
 -- Quand le courant d'un quartier passe de coupé à revenu, une ligne est ajoutée à cette file ;
 -- la fonction Edge notify-power la vide chaque minute et publie sur le sujet FCM « power_<quartier> ».
 -- Aucun identifiant de téléphone n'est stocké ici : les téléphones s'abonnent aux sujets chez Google.
@@ -17,7 +17,12 @@ language plpgsql security definer set search_path = '' as $$
 begin
   -- Seulement coupé -> revenu : pas d'alerte pour un premier état connu ni pour un courant déjà là.
   if tg_op = 'UPDATE' and new.is_on and not old.is_on then
-    insert into public.power_push_queue (quartier_key, since) values (new.quartier_key, new.since);
+    -- Les anciennes versions déclaraient le quartier en texte libre (« Madina ») : on publie
+    -- sous l'id du référentiel quand le nom correspond, car les téléphones s'abonnent par id.
+    insert into public.power_push_queue (quartier_key, since)
+    values (coalesce(
+      (select q.id from public.quartiers q where lower(q.nom) = lower(trim(new.quartier_key)) order by q.id limit 1),
+      new.quartier_key), new.since);
   end if;
   return new;
 end;

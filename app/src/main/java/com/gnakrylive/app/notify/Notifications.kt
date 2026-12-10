@@ -14,7 +14,7 @@ import androidx.core.content.ContextCompat
 import com.gnakrylive.app.MainActivity
 import com.gnakrylive.app.R
 
-/** Notifications locales (aucun service push : l'appli vérifie elle-même, peu de data). */
+/** Notifications affichées par l'appli (à la réception d'un message push, voir PowerPushService). */
 object Notifications {
     const val CHANNEL_POWER = "power"
 

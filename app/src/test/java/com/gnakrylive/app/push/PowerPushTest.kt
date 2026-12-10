@@ -93,21 +93,35 @@ class PowerPushTest {
             override fun subscribe(topic: String) { calls += "+$topic" }
             override fun unsubscribe(topic: String) { calls += "-$topic" }
         }
-        Push.syncTopics(app.settings, app.db.favorites().list(), client)
+        Push.syncTopics(app.settings, { app.db.favorites().list() }, client)
         assertEquals(setOf("+power_${home.id}", "+power_${work.id}"), calls.toSet())
         assertEquals(setOf("power_${home.id}", "power_${work.id}"), app.settings.pushTopics)
 
         // Le travail n'est plus un favori : désabonnement, la maison reste (pas de nouvel appel).
         calls.clear()
         app.db.favorites().replaceAll(listOf(Favorite(kind = "home", label = "", lat = null, lon = null, quartier = home.id)))
-        Push.syncTopics(app.settings, app.db.favorites().list(), client)
+        Push.syncTopics(app.settings, { app.db.favorites().list() }, client)
         assertEquals(listOf("-power_${work.id}"), calls)
         assertEquals(setOf("power_${home.id}"), app.settings.pushTopics)
     }
 
     @Test
+    fun newTokenResubscribesEverything() = runBlocking {
+        val calls = mutableListOf<String>()
+        val client = object : TopicClient {
+            override fun subscribe(topic: String) { calls += "+$topic" }
+            override fun unsubscribe(topic: String) { calls += "-$topic" }
+        }
+        Push.syncTopics(app.settings, { app.db.favorites().list() }, client)
+        calls.clear()
+        Push.syncTopics(app.settings, { app.db.favorites().list() }, client, reset = true)
+        assertEquals(setOf("+power_${home.id}", "+power_${work.id}"), calls.toSet())
+    }
+
+    @Test
     fun pushIsOffWhenFirebaseIsNotConfigured() {
-        assertFalse(Push.isConfigured)
+        // Les tests sont compilés sans les variables Firebase (voir android.yml).
+        org.junit.Assume.assumeFalse(Push.isConfigured)
         assertFalse(Push.init(app))
     }
 }
