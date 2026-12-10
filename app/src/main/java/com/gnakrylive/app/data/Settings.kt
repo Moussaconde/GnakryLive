@@ -41,6 +41,11 @@ class Settings(context: Context) {
         get() = p.getLong("last_speed_test_at", 0)
         set(v) = p.edit { putLong("last_speed_test_at", v) }
 
+    /** Sujets de notification push auxquels ce téléphone est abonné (« power_<quartier> »). */
+    var pushTopics: Set<String>
+        get() = p.getStringSet("push_topics", null).orEmpty().toSet()
+        set(v) = p.edit { putStringSet("push_topics", v) }
+
     /** Couches de la carte choisies par l'usager (voir MapLayers.encode). */
     var mapLayers: String?
         get() = p.getString("map_layers", null)

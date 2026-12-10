@@ -22,3 +22,17 @@ jobs:
           sudo apt-get install -y -q postgresql-16 postgresql-16-postgis-3
       - name: Migrations + scénario de test
         run: PATH=/usr/lib/postgresql/16/bin:$PATH backend/tests/run.sh
+
+  functions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: 'Fonctions Edge : types + tests'
+        working-directory: backend/supabase/functions
+        run: |
+          deno check --no-lock */index.ts
+          deno test --no-lock
