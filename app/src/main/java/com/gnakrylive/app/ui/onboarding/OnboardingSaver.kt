@@ -2,6 +2,7 @@ package com.gnakrylive.app.ui.onboarding
 
 import com.gnakrylive.app.App
 import com.gnakrylive.app.data.local.Favorite
+import com.gnakrylive.app.domain.FavoriteKind
 import com.gnakrylive.app.work.Schedules
 
 /** Enregistre les choix de la première ouverture (préférences, favoris en base, mesure réseau). */
@@ -10,9 +11,12 @@ class OnboardingSaver(private val app: App) {
     suspend fun save(state: OnboardingState) {
         val catalog = app.quartiers
         val favorites = app.db.favorites()
+        // Un id inconnu (référentiel modifié entre-temps) est ignoré ; au pire, la maison = le quartier choisi.
+        val chosen = state.favorites.filterValues { catalog.byId(it) != null }
+            .ifEmpty { state.quartierId?.takeIf { catalog.byId(it) != null }?.let { mapOf(FavoriteKind.HOME to it) }.orEmpty() }
         favorites.replaceAll(
-            state.favorites.mapNotNull { (kind, id) ->
-                val q = catalog.byId(id) ?: return@mapNotNull null
+            chosen.map { (kind, id) ->
+                val q = catalog.byId(id)!!
                 Favorite(kind = kind.code, label = q.nom, lat = q.lat, lon = q.lon, quartier = q.id)
             }
         )

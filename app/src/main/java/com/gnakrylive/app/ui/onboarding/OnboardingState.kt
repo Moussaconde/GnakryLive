@@ -37,7 +37,12 @@ data class OnboardingState(
 
     fun back(): OnboardingState = if (step == Step.WELCOME) this else copy(step = Step.entries[step.ordinal - 1])
 
-    fun selectQuartier(id: String) = copy(quartierId = id)
+    /** Si la maison reprenait l'ancien quartier, elle suit le nouveau choix. */
+    fun selectQuartier(id: String): OnboardingState {
+        val home = favorites[FavoriteKind.HOME]
+        val favs = if (home != null && home == quartierId) favorites + (FavoriteKind.HOME to id) else favorites
+        return copy(quartierId = id, favorites = favs)
+    }
 
     fun setFavorite(kind: FavoriteKind, quartierId: String?) =
         copy(favorites = if (quartierId == null) favorites - kind else favorites + (kind to quartierId))

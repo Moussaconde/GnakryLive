@@ -40,8 +40,12 @@ class OnboardingScreenTest {
 
     @Before
     fun setUp() {
-        // Android 13+ : permission de notification déjà accordée -> pas de fenêtre système.
-        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        // Permissions déjà accordées -> pas de fenêtre système pendant le test.
+        shadowOf(app).grantPermissions(
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
         compose.setContent { OnboardingScreen(onDone = { done = true }) }
     }
 

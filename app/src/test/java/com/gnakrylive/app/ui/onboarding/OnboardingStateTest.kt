@@ -35,6 +35,21 @@ class OnboardingStateTest {
     }
 
     @Test
+    fun changingQuartierMovesPrefilledHome() {
+        val s = OnboardingState().next().selectQuartier("ratoma-kipe").next()
+            .back().selectQuartier("matam-madina").next()
+        assertEquals(mapOf(FavoriteKind.HOME to "matam-madina"), s.favorites)
+    }
+
+    @Test
+    fun changingQuartierKeepsAHomeChosenByHand() {
+        val s = OnboardingState().next().selectQuartier("ratoma-kipe").next()
+            .setFavorite(FavoriteKind.HOME, "matoto-enta")
+            .back().selectQuartier("matam-madina").next()
+        assertEquals(mapOf(FavoriteKind.HOME to "matoto-enta"), s.favorites)
+    }
+
+    @Test
     fun atLeastOneFavoriteIsRequired() {
         val s = OnboardingState().next().selectQuartier("matam-madina").next().setFavorite(FavoriteKind.HOME, null)
         assertFalse(s.canContinue)

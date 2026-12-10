@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -69,14 +70,16 @@ fun OnboardingScreen(onDone: () -> Unit) {
         mutableStateOf(OnboardingState(quartierId = catalog.resolve(app.settings.quartier)?.id))
     }
 
+    var saving by remember { mutableStateOf(false) }
     val finish: () -> Unit = {
         scope.launch {
             OnboardingSaver(app).save(state)
             onDone()
         }
     }
-    // Alertes « courant revenu » : la permission n'existe qu'à partir d'Android 13.
-    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { finish() }
+    // À la fin : position (pour placer les signalements) et, sur Android 13+, notifications (alertes).
+    // Quel que soit le choix de l'usager, l'appli fonctionne ; on enregistre puis on ouvre la carte.
+    val finalPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { finish() }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
@@ -100,13 +103,20 @@ fun OnboardingScreen(onDone: () -> Unit) {
             }
             Button(
                 onClick = {
-                    when {
-                        !state.isLast -> state = state.next()
-                        Build.VERSION.SDK_INT >= 33 -> notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        else -> finish()
+                    if (!state.isLast) {
+                        state = state.next()
+                    } else if (!saving) {
+                        saving = true
+                        finalPermissions.launch(
+                            buildList {
+                                add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                add(Manifest.permission.ACCESS_FINE_LOCATION)
+                                if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+                            }.toTypedArray()
+                        )
                     }
                 },
-                enabled = state.canContinue,
+                enabled = state.canContinue && !saving,
                 modifier = Modifier.weight(1f).height(64.dp),
             ) {
                 Text(stringResource(if (state.isLast) R.string.onboarding_start else R.string.onboarding_next))
@@ -132,19 +142,21 @@ private fun QuartierStep(catalog: QuartierCatalog, selectedId: String?, onSelect
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var locating by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<Int?>(null) }
 
     val locate: () -> Unit = {
         locating = true
-        failed = false
+        error = null
         scope.launch {
             val loc = LocationProvider.current(context)
             val found = loc?.let { catalog.nearest(it.latitude, it.longitude) }
             locating = false
-            if (found != null) onSelect(found.id) else failed = true
+            if (found != null) onSelect(found.id) else error = R.string.onboarding_location_failed
         }
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { locate() }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (granted.values.any { it }) locate() else error = R.string.onboarding_location_denied
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("🏘️ " + stringResource(R.string.onboarding_quartier), style = MaterialTheme.typography.titleLarge)
@@ -158,8 +170,11 @@ private fun QuartierStep(catalog: QuartierCatalog, selectedId: String?, onSelect
         ) {
             Text("📍 " + stringResource(if (locating) R.string.onboarding_locating else R.string.onboarding_use_location))
         }
-        if (failed) Text(stringResource(R.string.onboarding_location_failed), color = MaterialTheme.colorScheme.error)
-        QuartierPicker(catalog, selectedId, onSelect, Modifier.weight(1f))
+        error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+        QuartierPicker(catalog, selectedId, { id ->
+            error = null
+            onSelect(id)
+        }, Modifier.weight(1f))
     }
 }
 
@@ -233,7 +248,7 @@ private fun FavoritesStep(catalog: QuartierCatalog, favorites: Map<FavoriteKind,
     }
     editing?.let { kind ->
         Dialog(onDismissRequest = { editing = null }) {
-            Surface(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().height(520.dp)) {
+            Surface(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().fillMaxHeight(0.85f)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(kind.icon + " " + stringResource(R.string.favorite_pick_title), style = MaterialTheme.typography.titleMedium)
                     QuartierPicker(catalog, favorites[kind], { id ->
