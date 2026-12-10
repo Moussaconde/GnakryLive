@@ -21,7 +21,17 @@
     <!-- Réseau -->
     <string name="speedtest_button">Tester mon réseau</string>
     <string name="speedtest_running">Test en cours…</string>
-    <string name="speedtest_result">%1$s · %2$s · %3$d kb/s</string>
+    <string name="speedtest_result">%1$s · %2$s · %3$s</string>
+    <string name="speedtest_wifi">Wi-Fi · %1$s (non partagé)</string>
+    <string name="speedtest_too_soon">Réessaie dans %1$d min (chaque test coûte environ 0,25 Mo)</string>
+    <string name="network_here_title">Réseau à %1$s (7 derniers jours)</string>
+    <string name="network_here_empty">Pas encore assez de mesures ici</string>
+    <string name="verdict_good">Bon</string>
+    <string name="verdict_ok">Moyen</string>
+    <string name="verdict_poor">Faible</string>
+    <string name="speed_good">Rapide</string>
+    <string name="speed_ok">Correct</string>
+    <string name="speed_poor">Lent</string>
     <string name="speedtest_unavailable">Test indisponible pour le moment</string>
 
     <!-- Confirmer / démentir -->
