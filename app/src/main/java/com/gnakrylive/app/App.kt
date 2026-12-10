@@ -1,6 +1,7 @@
 package com.gnakrylive.app
 
 import android.app.Application
+import com.gnakrylive.app.data.QuartierRepository
 import com.gnakrylive.app.data.Settings
 import com.gnakrylive.app.data.local.AppDatabase
 import com.gnakrylive.app.data.remote.ApiClient
@@ -18,6 +19,7 @@ class App : Application() {
     val db by lazy { AppDatabase.build(this) }
     val api by lazy { ApiClient(settings) }
     val reports by lazy { ReportRepository(this, db, api) }
+    val quartiers by lazy { QuartierRepository.load(this) }
 
     override fun onCreate() {
         super.onCreate()
