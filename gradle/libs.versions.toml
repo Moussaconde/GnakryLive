@@ -1,7 +1,7 @@
 # Versions centralisées. Dependabot ouvre une PR quand une mise à jour sort.
 [versions]
 agp = "9.5.0"          # AGP 9 compile Kotlin lui-même (« built-in Kotlin »)
-kotlin = "2.2.10"      # doit rester aligné avec la version de Kotlin embarquée par AGP
+kotlin = "2.5.0"      # doit rester aligné avec la version de Kotlin embarquée par AGP
 ksp = "2.3.15"      # KSP 2.3+ : compatible avec le Kotlin intégré d'AGP 9
 composeBom = "2025.08.00"
 coreKtx = "1.16.0"
