@@ -34,7 +34,7 @@ class QuartierCatalog(val all: List<Quartier>) {
     /** Résultats triés : d'abord les noms qui commencent par la saisie, puis ceux qui la contiennent, puis la commune. */
     fun search(query: String): List<Quartier> {
         val q = normalize(query)
-        if (q.isEmpty()) return all.sortedWith(compareBy({ it.commune }, { it.nom }))
+        if (q.isEmpty()) return all.sortedWith(compareBy({ normalize(it.commune) }, { normalize(it.nom) }))
         return all.mapNotNull { quartier ->
             val nom = normalize(quartier.nom)
             val rank = when {
@@ -44,11 +44,14 @@ class QuartierCatalog(val all: List<Quartier>) {
                 else -> return@mapNotNull null
             }
             rank to quartier
-        }.sortedWith(compareBy({ it.first }, { it.second.nom })).map { it.second }
+        }.sortedWith(compareBy({ it.first }, { normalize(it.second.nom) })).map { it.second }
     }
 
-    /** Quartier dont le centre est le plus proche, ou null si la position est hors de Conakry (> [maxKm]). */
-    fun nearest(lat: Double, lon: Double, maxKm: Double = 3.0): Quartier? =
+    /**
+     * Quartier dont le centre est le plus proche, ou null si la position est loin de tout centre
+     * (> [maxKm] : hors de Conakry). 6 km couvre les quartiers périphériques, dont les centres sont espacés.
+     */
+    fun nearest(lat: Double, lon: Double, maxKm: Double = 6.0): Quartier? =
         all.map { it to distanceKm(lat, lon, it.lat, it.lon) }
             .filter { it.second <= maxKm }
             .minByOrNull { it.second }

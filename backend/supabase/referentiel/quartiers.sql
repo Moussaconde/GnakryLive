@@ -1,6 +1,9 @@
 -- Généré par tools/quartiers/build_referentiel.py : ne pas modifier à la main.
+-- Synchronisation idempotente, rejouée à chaque déploiement (ce n'est pas une migration).
 -- Référentiel provisoire (sans limites) ; les polygones OSM viendront compléter geom.
-insert into public.quartiers (id, nom, commune) values
+begin;
+create temporary table ref_quartiers (id text primary key, nom text not null, commune text not null) on commit drop;
+insert into ref_quartiers (id, nom, commune) values
   ('kaloum-almamya', 'Almamya', 'Kaloum'),
   ('kaloum-boulbinet', 'Boulbinet', 'Kaloum'),
   ('kaloum-coronthie', 'Coronthie', 'Kaloum'),
@@ -49,5 +52,10 @@ insert into public.quartiers (id, nom, commune) values
   ('matoto-dabompa', 'Dabompa', 'Matoto'),
   ('matoto-sangoyah', 'Sangoyah', 'Matoto'),
   ('matoto-kissosso', 'Kissosso', 'Matoto'),
-  ('matoto-lansanaya', 'Lansanaya', 'Matoto')
+  ('matoto-lansanaya', 'Lansanaya', 'Matoto');
+insert into public.quartiers (id, nom, commune) select id, nom, commune from ref_quartiers
 on conflict (id) do update set nom = excluded.nom, commune = excluded.commune;
+-- Retire les quartiers sortis du référentiel s'ils ne sont référencés par aucun signalement.
+delete from public.quartiers q where not exists (select 1 from ref_quartiers r where r.id = q.id)
+  and not exists (select 1 from public.reports p where p.quartier_id = q.id);
+commit;

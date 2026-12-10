@@ -38,7 +38,7 @@ class QuartierRepositoryTest {
     /** L'appli et le serveur doivent connaître exactement les mêmes identifiants. */
     @Test
     fun idsMatchServerSeed() {
-        val sql = File("../backend/supabase/migrations/20261210000200_quartiers_seed.sql").readText()
+        val sql = File(System.getProperty("repoRoot", ".."), "backend/supabase/referentiel/quartiers.sql").readText()
         val serverIds = Regex("""\('([a-z0-9-]+)',""").findAll(sql).map { it.groupValues[1] }.toSet()
         assertEquals(serverIds, catalog.all.map { it.id }.toSet())
     }
