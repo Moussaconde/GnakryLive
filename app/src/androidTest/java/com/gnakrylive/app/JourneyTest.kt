@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 
 /**
  * Parcours complet sur un vrai Android 8 (émulateur en CI), comme un nouvel usager :
- * première ouverture -> carte -> signalement « courant coupé » (mis en file, pas de serveur en test)
+ * position simulée à Kipé par la CI (adb emu geo fix), première ouverture -> carte -> signalement « courant coupé » (mis en file, pas de serveur en test)
  * -> test de débit -> ⚙️ Mes lieux -> retour à la carte.
  */
 @RunWith(AndroidJUnit4::class)
