@@ -35,7 +35,8 @@ class OnboardingScreenTest {
     @get:Rule(order = 0) val workManager = WorkManagerRule()
     @get:Rule(order = 1) val compose = createComposeRule()
 
-    private val app = ApplicationProvider.getApplicationContext<App>()
+    // Lu à chaque accès : Robolectric crée une nouvelle Application pour chaque test.
+    private val app: App get() = ApplicationProvider.getApplicationContext()
     private var done = false
 
     @Before

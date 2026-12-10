@@ -29,14 +29,22 @@ data class LiveState(
     val fetchedAt: Long,
     /** id d'axe -> "green" | "orange" | "red" */
     val axes: Map<String, String>,
-    /** id de quartier -> true si le courant est là */
-    val power: Map<String, Boolean>,
+    /** clé de quartier (id du référentiel, ou nom libre des anciennes versions) -> état du courant */
+    val power: Map<String, PowerStatus>,
     val reports: List<LiveReport>,
+    /** clé de quartier -> opérateur -> note sur 7 jours */
+    val network: Map<String, Map<String, NetworkScore>> = emptyMap(),
 ) {
     companion object {
         val EMPTY = LiveState(0, emptyMap(), emptyMap(), emptyList())
     }
 }
+
+/** [since] : secondes Unix depuis lesquelles l'état est confirmé. */
+data class PowerStatus(val on: Boolean, val since: Long)
+
+/** [level] : niveau moyen 0..4 ; [samples] : nombre de mesures ; [medianKbps] : débit médian des tests. */
+data class NetworkScore(val level: Double?, val samples: Int, val medianKbps: Int?)
 
 data class LiveReport(
     val id: Long,

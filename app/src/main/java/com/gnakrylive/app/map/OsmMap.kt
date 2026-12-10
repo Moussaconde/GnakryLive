@@ -11,8 +11,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.gnakrylive.app.domain.Layer
-import com.gnakrylive.app.domain.LiveState
 import org.osmdroid.tileprovider.modules.OfflineTileProvider
 import org.osmdroid.tileprovider.util.SimpleRegisterReceiver
 import org.osmdroid.util.GeoPoint
@@ -21,12 +19,20 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.FolderOverlay
 import org.osmdroid.views.overlay.Polygon
 
-/** Carte osmdroid intégrée à Compose, avec une couche de signalements simple. */
+/**
+ * Carte osmdroid intégrée à Compose. Elle dessine les [marks] préparés par [MapMarks]
+ * et s'ouvre centrée sur [center] (le quartier de l'usager) s'il est connu.
+ */
 @Composable
-fun OsmMap(state: LiveState, layer: Layer, modifier: Modifier = Modifier) {
+fun OsmMap(
+    marks: List<MapMark>,
+    center: GeoPoint?,
+    modifier: Modifier = Modifier,
+    onReportClick: (Long) -> Unit = {},
+) {
     val context = LocalContext.current
-    val mapView = remember { createMapView(context) }
-    val reportsOverlay = remember { FolderOverlay().also { mapView.overlays.add(it) } }
+    val mapView = remember { createMapView(context, center) }
+    val folder = remember { FolderOverlay().also { mapView.overlays.add(it) } }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -45,18 +51,17 @@ fun OsmMap(state: LiveState, layer: Layer, modifier: Modifier = Modifier) {
     }
 
     AndroidView(factory = { mapView }, modifier = modifier, update = {
-        renderReports(reportsOverlay, state, layer)
+        render(folder, marks, onReportClick)
         it.invalidate()
     })
 }
 
-private fun createMapView(context: Context): MapView = MapView(context).apply {
+private fun createMapView(context: Context, center: GeoPoint?): MapView = MapView(context).apply {
     val pack = MapConfig.packFile(context)
     if (pack.exists()) {
         // Hors ligne : uniquement le pack, aucune requête réseau pour la carte.
         setTileProvider(OfflineTileProvider(SimpleRegisterReceiver(context), arrayOf(pack)))
         setUseDataConnection(false)
-        maxZoomLevel = MapConfig.MAX_ZOOM
     } else {
         setTileSource(MapConfig.onlineSource)
     }
@@ -64,35 +69,30 @@ private fun createMapView(context: Context): MapView = MapView(context).apply {
     zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
     isTilesScaledToDpi = true
     minZoomLevel = MapConfig.MIN_ZOOM
-    if (!pack.exists()) maxZoomLevel = MapConfig.MAX_ZOOM
+    maxZoomLevel = MapConfig.MAX_ZOOM
     setScrollableAreaLimitDouble(MapConfig.CONAKRY_BOUNDS)
-    controller.setZoom(13.0)
-    controller.setCenter(MapConfig.CONAKRY_CENTER)
+    controller.setZoom(if (center != null) 14.5 else 13.0)
+    controller.setCenter(center ?: MapConfig.CONAKRY_CENTER)
 }
 
-/**
- * Rendu provisoire : un cercle coloré par signalement récent.
- * TODO(MVP) : colorer les grands axes (state.axes) et les quartiers (state.power)
- * à partir des géométries embarquées dans assets/ (voir docs/ROADMAP.md).
- */
-private fun renderReports(folder: FolderOverlay, state: LiveState, layer: Layer) {
+/** Quartiers d'abord (grands disques pâles), signalements par-dessus. */
+private fun render(folder: FolderOverlay, marks: List<MapMark>, onReportClick: (Long) -> Unit) {
     folder.items.clear()
-    val powerTypes = setOf("power_off", "power_on")
-    state.reports
-        .filter { (layer == Layer.POWER) == (it.type in powerTypes) && layer != Layer.NETWORK }
-        .forEach { r ->
-            val color = when (r.type) {
-                "traffic_jam", "accident", "flooded", "power_off" -> Color.rgb(211, 47, 47)
-                "police" -> Color.rgb(245, 124, 0)
-                else -> Color.rgb(46, 125, 50)
+    marks.sortedBy { it.reportId != null }.forEach { m ->
+        val circle = Polygon().apply {
+            setPoints(Polygon.pointsAsCircle(GeoPoint(m.lat, m.lon), m.radiusM))
+            fillPaint.color = withAlpha(m.color, if (m.strong) 140 else 80)
+            outlinePaint.color = m.color
+            outlinePaint.strokeWidth = 2f
+            title = m.icon
+            val id = m.reportId
+            setOnClickListener { _, _, _ ->
+                if (id != null) onReportClick(id)
+                id != null
             }
-            val circle = Polygon().apply {
-                setPoints(Polygon.pointsAsCircle(GeoPoint(r.lat, r.lon), if (r.confirmed) 120.0 else 70.0))
-                fillPaint.color = Color.argb(if (r.confirmed) 150 else 80, Color.red(color), Color.green(color), Color.blue(color))
-                outlinePaint.color = color
-                outlinePaint.strokeWidth = 2f
-                setOnClickListener { _, _, _ -> true } // TODO : bulle « toujours bouché ? oui / non »
-            }
-            folder.add(circle)
         }
+        folder.add(circle)
+    }
 }
+
+private fun withAlpha(color: Int, alpha: Int) = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))

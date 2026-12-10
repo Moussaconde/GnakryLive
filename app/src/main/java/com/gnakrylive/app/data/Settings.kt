@@ -31,6 +31,11 @@ class Settings(context: Context) {
         get() = p.getLong("token_expires_at", 0)
         set(v) = p.edit { putLong("token_expires_at", v) }
 
+    /** Couches de la carte choisies par l'usager (voir MapLayers.encode). */
+    var mapLayers: String?
+        get() = p.getString("map_layers", null)
+        set(v) = p.edit { putString("map_layers", v) }
+
     /** Dernier état reçu, affiché tout de suite au démarrage même sans réseau. */
     var lastLiveStateJson: String?
         get() = p.getString("live_state", null)

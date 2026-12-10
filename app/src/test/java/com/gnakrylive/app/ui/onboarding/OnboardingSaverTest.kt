@@ -15,7 +15,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class OnboardingSaverTest {
     @get:Rule val workManager = WorkManagerRule()
-    private val app = ApplicationProvider.getApplicationContext<App>()
+    // Lu à chaque accès : Robolectric crée une nouvelle Application pour chaque test.
+    private val app: App get() = ApplicationProvider.getApplicationContext()
 
     @Test
     fun unknownFavoriteFallsBackToChosenQuartierAsHome() = runTest {
