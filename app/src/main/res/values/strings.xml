@@ -31,11 +31,29 @@
 
     <!-- Première ouverture -->
     <string name="onboarding_title">Bienvenue</string>
+    <string name="onboarding_intro">Le trafic, le courant et le réseau mobile de Conakry, quartier par quartier, signalés par les habitants.</string>
+    <string name="onboarding_language">Langue</string>
+    <string name="onboarding_language_fr">Français</string>
+    <string name="onboarding_step">Étape %1$d sur %2$d</string>
     <string name="onboarding_quartier">Ton quartier</string>
-    <string name="onboarding_quartier_hint">Ex. Kipé, Madina, Hamdallaye…</string>
+    <string name="onboarding_quartier_hint">Chercher : Kipé, Madina, Hamdallaye…</string>
+    <string name="onboarding_use_location">Trouver avec ma position</string>
+    <string name="onboarding_locating">Recherche de ta position…</string>
+    <string name="onboarding_location_failed">Position introuvable : choisis ton quartier dans la liste</string>
+    <string name="onboarding_location_denied">Position non autorisée : choisis ton quartier dans la liste</string>
+    <string name="onboarding_no_result">Aucun quartier trouvé</string>
+    <string name="onboarding_favorites_title">Tes lieux importants</string>
+    <string name="onboarding_favorites_body">Tu seras prévenu quand le courant revient ou qu\'un bouchon bloque la route. 1 à 3 lieux.</string>
+    <string name="favorite_home">Maison</string>
+    <string name="favorite_work">Travail</string>
+    <string name="favorite_shop">Boutique</string>
+    <string name="favorite_add">Ajouter</string>
+    <string name="favorite_remove">Retirer</string>
+    <string name="favorite_pick_title">Choisir le quartier</string>
     <string name="onboarding_measure_title">Mesurer le réseau automatiquement ?</string>
     <string name="onboarding_measure_body">Toutes les 30 minutes, l\'appli note ton opérateur, le type de réseau (2G/3G/4G) et la force du signal, rattachés à ton quartier. Aucun nom, aucun numéro, très peu de data. Tu peux arrêter quand tu veux.</string>
     <string name="onboarding_measure_yes">Oui, j\'aide la carte</string>
-    <string name="onboarding_location">Autoriser la position (pour placer tes signalements)</string>
+    <string name="onboarding_next">Continuer</string>
+    <string name="onboarding_back">Retour</string>
     <string name="onboarding_start">Commencer</string>
 </resources>

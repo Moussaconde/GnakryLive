@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -63,4 +64,20 @@ interface FavoriteDao {
 
     @Delete
     suspend fun delete(f: Favorite)
+
+    @Query("SELECT * FROM favorites")
+    suspend fun list(): List<Favorite>
+
+    @Query("DELETE FROM favorites")
+    suspend fun clear()
+
+    @Insert
+    suspend fun insertAll(items: List<Favorite>)
+
+    /** Remplace tous les favoris d'un coup (au plus un par type). */
+    @Transaction
+    suspend fun replaceAll(items: List<Favorite>) {
+        clear()
+        insertAll(items)
+    }
 }
