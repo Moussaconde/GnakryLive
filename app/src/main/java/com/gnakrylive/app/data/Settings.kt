@@ -36,6 +36,14 @@ class Settings(context: Context) {
         get() = p.getString("voted_reports", null)?.split(",")?.mapNotNull { it.toLongOrNull() }.orEmpty()
         set(v) = p.edit { putString("voted_reports", v.takeLast(300).joinToString(",")) }
 
+    /** Dernier état du courant vu pour chaque quartier surveillé (true = allumé), pour l'alerte « revenu ». */
+    var powerSeen: Map<String, Boolean>
+        get() = p.getString("power_seen", null)
+            ?.let { raw -> runCatching { org.json.JSONObject(raw) }.getOrNull() }
+            ?.let { o -> o.keys().asSequence().associateWith { o.optBoolean(it) } }
+            .orEmpty()
+        set(v) = p.edit { putString("power_seen", org.json.JSONObject(v as Map<*, *>).toString()) }
+
     /** Couches de la carte choisies par l'usager (voir MapLayers.encode). */
     var mapLayers: String?
         get() = p.getString("map_layers", null)
