@@ -1,0 +1,83 @@
+package com.gnakrylive.app
+
+import android.Manifest
+import android.content.Context
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.rule.GrantPermissionRule
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.runner.RunWith
+
+/**
+ * Parcours complet sur un vrai Android 8 (émulateur en CI), comme un nouvel usager :
+ * première ouverture -> carte -> signalement « courant coupé » (mis en file, pas de serveur en test)
+ * -> test de débit -> ⚙️ Mes lieux -> retour à la carte.
+ */
+@RunWith(AndroidJUnit4::class)
+class JourneyTest {
+    @get:Rule(order = 0) val freshInstall = object : ExternalResource() {
+        override fun before() {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().clear().commit()
+            context.deleteDatabase("ced.db")
+        }
+    }
+
+    /** Pas de fenêtre système de permission pendant le parcours. */
+    @get:Rule(order = 1) val permissions: GrantPermissionRule =
+        GrantPermissionRule.grant(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+
+    @get:Rule(order = 2) val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun waitFor(text: String, substring: Boolean = false) = compose.waitUntil(20_000) {
+        compose.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun waitForTag(tag: String) = compose.waitUntil(20_000) {
+        compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test
+    fun newUserJourney() {
+        // 1. Première ouverture : quartier Kipé, maison pré-remplie, mesure acceptée.
+        compose.onNodeWithText("Continuer").performClick()
+        compose.onNodeWithTag("quartier-search").performTextInput("kipe")
+        compose.onNodeWithTag("quartier-list").performScrollToNode(hasTestTag("quartier-ratoma-kipe"))
+        compose.onNodeWithTag("quartier-ratoma-kipe").performClick()
+        compose.onNodeWithText("Continuer").performClick()
+        compose.onNodeWithText("Continuer").performClick()
+        compose.onNodeWithText("Commencer").performClick()
+
+        // 2. Carte avec ses 3 couches.
+        waitForTag("map")
+        compose.onNodeWithTag("layer-traffic").assertExists()
+
+        // 3. Courant coupé en un geste : gardé en file d'attente (pas de serveur pendant le test).
+        compose.onNodeWithTag("layer-power").performClick()
+        compose.onNodeWithTag("report-power_off").performClick()
+        waitFor("1 en attente d'envoi")
+
+        // 4. Test de débit : indisponible sans serveur de test, mais l'appli répond.
+        compose.onNodeWithTag("layer-network").performClick()
+        waitForTag("speedtest")
+        compose.onNodeWithTag("speedtest").performClick()
+        waitForTag("speedtest-result")
+
+        // 5. ⚙️ Mes lieux puis retour sans rien changer.
+        compose.onNodeWithTag("edit-places").performClick()
+        waitFor("Étape 1 sur 3")
+        compose.onNodeWithText("Retour").performClick()
+        waitForTag("map")
+        compose.onNodeWithText("1 en attente d'envoi").assertExists()
+    }
+}
