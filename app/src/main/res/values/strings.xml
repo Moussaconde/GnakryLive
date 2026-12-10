@@ -79,4 +79,6 @@
     <string name="onboarding_next">Continuer</string>
     <string name="onboarding_back">Retour</string>
     <string name="onboarding_start">Commencer</string>
+    <string name="edit_places_save">Enregistrer</string>
+    <string name="edit_places">Mon quartier et mes lieux</string>
 </resources>

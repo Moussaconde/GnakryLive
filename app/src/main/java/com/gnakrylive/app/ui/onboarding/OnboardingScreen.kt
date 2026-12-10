@@ -32,6 +32,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,12 +64,36 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun OnboardingScreen(onDone: () -> Unit) {
+    val app = LocalContext.current.applicationContext as App
+    OnboardingFlow(OnboardingState(quartierId = app.quartiers.resolve(app.settings.quartier)?.id), onDone, onCancel = {})
+}
+
+/**
+ * Modifier mon quartier, mes lieux et l'accord de mesure depuis la carte :
+ * mêmes écrans que la première ouverture, pré-remplis, sans l'étape de bienvenue.
+ */
+@Composable
+fun EditPlacesScreen(onDone: () -> Unit) {
+    val app = LocalContext.current.applicationContext as App
+    val initial by produceState<OnboardingState?>(null) {
+        val favorites = app.db.favorites().list()
+            .mapNotNull { f -> FavoriteKind.of(f.kind)?.let { k -> f.quartier?.let { k to it } } }
+            .toMap()
+        value = OnboardingState.forEdit(app.quartiers.resolve(app.settings.quartier)?.id, favorites, app.settings.networkMeasureConsent)
+    }
+    initial?.let { OnboardingFlow(it, onDone, onCancel = onDone) }
+}
+
+@Composable
+private fun OnboardingFlow(initial: OnboardingState, onDone: () -> Unit, onCancel: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as App
     val catalog = app.quartiers
     val scope = rememberCoroutineScope()
-    var state by rememberSaveable(stateSaver = StateSaver) {
-        mutableStateOf(OnboardingState(quartierId = catalog.resolve(app.settings.quartier)?.id))
+    var state by rememberSaveable(stateSaver = StateSaver) { mutableStateOf(initial) }
+    // Bouton « retour » du téléphone : étape précédente, ou quitter la modification.
+    BackHandler(enabled = state.canGoBack || state.editing) {
+        if (state.canGoBack) state = state.back() else onCancel()
     }
 
     var saving by remember { mutableStateOf(false) }
@@ -83,7 +109,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            stringResource(R.string.onboarding_step, state.step.ordinal + 1, Step.entries.size),
+            stringResource(R.string.onboarding_step, state.stepNumber, state.stepCount),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -96,8 +122,11 @@ fun OnboardingScreen(onDone: () -> Unit) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (state.step != Step.WELCOME) {
-                OutlinedButton(onClick = { state = state.back() }, modifier = Modifier.weight(1f).height(64.dp)) {
+            if (state.canGoBack || state.editing) {
+                OutlinedButton(
+                    onClick = { if (state.canGoBack) state = state.back() else onCancel() },
+                    modifier = Modifier.weight(1f).height(64.dp).testTag("onboarding-back"),
+                ) {
                     Text(stringResource(R.string.onboarding_back))
                 }
             }
@@ -119,7 +148,15 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 enabled = state.canContinue && !saving,
                 modifier = Modifier.weight(1f).height(64.dp),
             ) {
-                Text(stringResource(if (state.isLast) R.string.onboarding_start else R.string.onboarding_next))
+                Text(
+                    stringResource(
+                        when {
+                            !state.isLast -> R.string.onboarding_next
+                            state.editing -> R.string.edit_places_save
+                            else -> R.string.onboarding_start
+                        }
+                    )
+                )
             }
         }
     }
@@ -287,6 +324,7 @@ private val StateSaver = Saver<OnboardingState, String>(
             s.quartierId.orEmpty(),
             s.favorites.entries.joinToString(";") { "${it.key.code}=${it.value}" },
             s.measureConsent.toString(),
+            s.editing.toString(),
         ).joinToString("|")
     },
     restore = { raw ->
@@ -299,6 +337,7 @@ private val StateSaver = Saver<OnboardingState, String>(
                 FavoriteKind.of(k)?.let { it to v }
             }.toMap(),
             measureConsent = p[3].toBoolean(),
+            editing = p.getOrNull(4).toBoolean(),
         )
     },
 )
