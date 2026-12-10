@@ -202,31 +202,34 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
         if (_reporting.value != null) return
         _reporting.value = type
         viewModelScope.launch {
-            try {
-                ReportPolicy.waitSeconds(clock(), repo.lastReportedAt(type))?.let {
-                    _events.send(UiEvent.TooSoon(it))
-                    return@launch
-                }
-                val loc = locate()
-                val now = clock()
-                val event = when (val d = ReportPolicy.decide(type, loc?.first, loc?.second, now, repo.lastReportedAt(type))) {
-                    ReportPolicy.Decision.Accept -> {
-                        repo.report(type, loc?.first, loc?.second, now)
-                        UiEvent.Reported(type, queued = !online())
-                    }
-                    ReportPolicy.Decision.NeedsLocation -> UiEvent.NeedsLocation(type, whyNoLocation())
-                    ReportPolicy.Decision.OutsideCity -> UiEvent.OutsideCity
-                    is ReportPolicy.Decision.TooSoon -> UiEvent.TooSoon(d.waitSeconds)
-                }
-                _events.send(event)
+            val event = try {
+                decideAndQueue(type)
             } catch (e: CancellationException) {
+                _reporting.value = null
                 throw e
             } catch (e: Exception) {
                 // Ex. permission retirée pendant la recherche de position : pas de plantage.
-                _events.send(UiEvent.Failed)
-            } finally {
-                _reporting.value = null
+                UiEvent.Failed
             }
+            // Boutons réactivés AVANT d'annoncer le résultat : un nouvel appui juste après
+            // le message n'est jamais ignoré en silence.
+            _reporting.value = null
+            _events.send(event)
+        }
+    }
+
+    private suspend fun decideAndQueue(type: ReportType): UiEvent {
+        ReportPolicy.waitSeconds(clock(), repo.lastReportedAt(type))?.let { return UiEvent.TooSoon(it) }
+        val loc = locate()
+        val now = clock()
+        return when (val d = ReportPolicy.decide(type, loc?.first, loc?.second, now, repo.lastReportedAt(type))) {
+            ReportPolicy.Decision.Accept -> {
+                repo.report(type, loc?.first, loc?.second, now)
+                UiEvent.Reported(type, queued = !online())
+            }
+            ReportPolicy.Decision.NeedsLocation -> UiEvent.NeedsLocation(type, whyNoLocation())
+            ReportPolicy.Decision.OutsideCity -> UiEvent.OutsideCity
+            is ReportPolicy.Decision.TooSoon -> UiEvent.TooSoon(d.waitSeconds)
         }
     }
 
