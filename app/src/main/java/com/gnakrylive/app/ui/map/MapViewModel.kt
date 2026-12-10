@@ -143,7 +143,8 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     internal var whyNoLocation: () -> LocationProvider.Missing = { LocationProvider.whyMissing(app) }
 
     /** Centre de la carte à l'ouverture : le quartier de l'usager. */
-    val center: GeoPoint? = app.quartiers.resolve(app.settings.quartier)?.let { GeoPoint(it.lat, it.lon) }
+    /** Relu à chaque ouverture de la carte : suit un changement de quartier fait depuis ⚙️. */
+    val center: GeoPoint? get() = app.quartiers.resolve(app.settings.quartier)?.let { GeoPoint(it.lat, it.lon) }
 
     val pending: StateFlow<Int> = repo.pendingCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 

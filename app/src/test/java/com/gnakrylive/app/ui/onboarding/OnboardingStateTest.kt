@@ -76,4 +76,28 @@ class OnboardingStateTest {
         assertTrue(OnboardingState().measureConsent)
         assertFalse(OnboardingState().setMeasureConsent(false).measureConsent)
     }
+
+    @Test
+    fun editStartsAtQuartierAndCannotGoBackToWelcome() {
+        val s = OnboardingState.forEdit("a", mapOf(FavoriteKind.HOME to "a", FavoriteKind.WORK to "b"), measureConsent = false)
+        assertEquals(OnboardingState.Step.QUARTIER, s.step)
+        assertEquals(1, s.stepNumber)
+        assertEquals(3, s.stepCount)
+        assertEquals(false, s.canGoBack)
+        assertEquals(s, s.back())
+        val last = s.next().next()
+        assertEquals(OnboardingState.Step.MEASURE, last.step)
+        assertEquals(3, last.stepNumber)
+        assertEquals(true, last.editing)
+        // Les lieux enregistrés sont gardés tels quels (pas de pré-remplissage par-dessus).
+        assertEquals(mapOf(FavoriteKind.HOME to "a", FavoriteKind.WORK to "b"), s.next().favorites)
+    }
+
+    @Test
+    fun firstOpenNumbersFourSteps() {
+        val s = OnboardingState()
+        assertEquals(1, s.stepNumber)
+        assertEquals(4, s.stepCount)
+        assertEquals(false, s.canGoBack)
+    }
 }

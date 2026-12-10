@@ -35,6 +35,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -63,7 +67,7 @@ import com.gnakrylive.app.ui.theme.Orange
 import com.gnakrylive.app.ui.theme.Red
 
 @Composable
-fun MapScreen(vm: MapViewModel = viewModel()) {
+fun MapScreen(vm: MapViewModel = viewModel(), onEditPlaces: () -> Unit = {}) {
     val layers by vm.layers.collectAsStateWithLifecycle()
     val marks by vm.marks.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
@@ -141,7 +145,16 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
         OsmMap(marks = marks, center = vm.center, modifier = Modifier.fillMaxSize().testTag("map"), onReportClick = vm::selectReport)
 
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
-            LayerChips(layers, vm::selectLayer)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { LayerChips(layers, vm::selectLayer) }
+                // Modifier mon quartier, mes lieux et la mesure réseau.
+                val editLabel = stringResource(R.string.edit_places)
+                androidx.compose.material3.FilledTonalIconButton(
+                    onClick = onEditPlaces,
+                    modifier = Modifier.testTag("edit-places")
+                        .semantics { contentDescription = editLabel },
+                ) { Text("⚙️", fontSize = 20.sp) }
+            }
             if (pending > 0) {
                 Text(
                     stringResource(R.string.pending_count, pending),
@@ -183,7 +196,8 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
  */
 @Composable
 private fun LayerChips(layers: MapLayers, onSelect: (Layer) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Défile sur les petits écrans (320 dp, grandes polices) plutôt que de couper « Réseau ».
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(
             Layer.TRAFFIC to ("🚦 " + stringResource(R.string.layer_traffic)),
             Layer.POWER to ("💡 " + stringResource(R.string.layer_power)),

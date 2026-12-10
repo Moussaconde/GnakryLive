@@ -8,7 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.gnakrylive.app.ui.map.MapScreen
+import com.gnakrylive.app.ui.onboarding.EditPlacesScreen
 import com.gnakrylive.app.ui.onboarding.OnboardingScreen
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.gnakrylive.app.ui.theme.AppTheme
 
 class MainActivity : ComponentActivity() {
@@ -17,9 +19,14 @@ class MainActivity : ComponentActivity() {
         val app = application as App
         setContent {
             AppTheme {
-                // Navigation volontairement minimale (2 écrans au MVP).
+                // Navigation volontairement minimale (3 écrans au MVP : accueil, carte, mes lieux).
                 var onboarded by remember { mutableStateOf(app.settings.onboarded) }
-                if (onboarded) MapScreen() else OnboardingScreen(onDone = { onboarded = true })
+                var editing by rememberSaveable { mutableStateOf(false) }
+                when {
+                    !onboarded -> OnboardingScreen(onDone = { onboarded = true })
+                    editing -> EditPlacesScreen(onDone = { editing = false })
+                    else -> MapScreen(onEditPlaces = { editing = true })
+                }
             }
         }
     }
