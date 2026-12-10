@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -61,8 +62,8 @@ class EditPlacesTest {
     @Test
     fun startsAtQuartierWithSavedChoices() {
         compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("quartier-search")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Étape 1 sur 3").assertExists()
-        compose.onNodeWithText("Continuer").performClick()
+        compose.onNodeWithText("2. Localisation").assertExists()
+        compose.onNodeWithTag("onboarding-next").performClick()
         compose.onNodeWithText("Madina").assertExists()
         compose.onNodeWithText("Kipé").assertExists()
     }
@@ -70,9 +71,9 @@ class EditPlacesTest {
     @Test
     fun unchangedPlaceKeepsItsSettings() {
         compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("quartier-search")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Continuer").performClick()
-        compose.onNodeWithText("Continuer").performClick()
-        compose.onNodeWithText("Enregistrer").performClick()
+        compose.onNodeWithTag("onboarding-next").performClick()
+        compose.onNodeWithTag("onboarding-next").performClick()
+        compose.onNodeWithTag("onboarding-next").performClick()
         waitDone()
         val work = runBlocking { app.db.favorites().list() }.single { it.kind == "work" }
         assertEquals("Mon bureau", work.label)
@@ -81,8 +82,8 @@ class EditPlacesTest {
 
     @Test
     fun backOnFirstStepCancelsWithoutChanges() {
-        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("onboarding-back")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Retour").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("back")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("back").performClick()
         waitDone()
         assertEquals(mapOf("home" to "matam-madina", "work" to "ratoma-kipe"), favorites())
         assertEquals("matam-madina", app.settings.quartier)
@@ -94,11 +95,11 @@ class EditPlacesTest {
         compose.onNodeWithTag("quartier-search").performTextInput("kipe")
         compose.onNodeWithTag("quartier-list").performScrollToNode(hasTestTag("quartier-ratoma-kipe"))
         compose.onNodeWithTag("quartier-ratoma-kipe").performClick()
-        compose.onNodeWithText("Continuer").performClick()
+        compose.onNodeWithTag("onboarding-next").performClick()
         // La maison reprenait l'ancien quartier : elle suit le nouveau.
-        compose.onNodeWithText("Continuer").performClick()
-        compose.onNodeWithTag("measure-switch").performClick()
-        compose.onNodeWithText("Enregistrer").performClick()
+        compose.onNodeWithTag("onboarding-next").performClick()
+        compose.onNodeWithTag("measure-switch").performScrollTo().performClick()
+        compose.onNodeWithTag("onboarding-next").performClick()
         waitDone()
 
         assertEquals("ratoma-kipe", app.settings.quartier)

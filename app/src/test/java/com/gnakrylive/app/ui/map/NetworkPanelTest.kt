@@ -47,7 +47,7 @@ class NetworkPanelTest {
             readCell = { CellSnapshot("Orange GN", "61101", "4G", -90, 3) }
             speedTest = { tests++; SpeedResult(downKbps = 2300, latencyMs = 80) }
         }
-        compose.setContent { MapScreen(vm) }
+        compose.setContent { SpeedTestScreen(vm, onBack = {}) }
     }
 
     private fun waitOutcome() = compose.waitUntil(5_000) {
@@ -61,8 +61,8 @@ class NetworkPanelTest {
     fun showsOperatorsBestFirst() {
         compose.onNodeWithText("Réseau à ${app.quartiers.all[0].nom} (7 derniers jours)").assertExists()
         compose.onNodeWithTag("operator-Orange GN").assertExists()
-        compose.onNodeWithText(" Bon · 2,3 Mb/s").assertExists()
-        compose.onNodeWithText(" Faible · 400 kb/s").assertExists()
+        compose.onNodeWithText("Bon · 2,3 Mb/s").assertExists()
+        compose.onNodeWithText("Faible · 400 kb/s").assertExists()
         assertEquals(listOf("Orange GN", "MTN GN"), vm.networkHere.value.map { it.operator })
     }
 
@@ -100,7 +100,7 @@ class NetworkPanelTest {
         waitOutcome()
         now += 3 * 60_000
         compose.onNodeWithTag("speedtest").performClick()
-        compose.onNodeWithText("⏳ Réessaie dans 7 min", substring = true).assertExists()
+        compose.onNodeWithText("Réessaie dans 7 min", substring = true).assertExists()
         assertEquals(1, tests)
         now += 7 * 60_000
         compose.onNodeWithTag("speedtest").performClick()
@@ -115,7 +115,7 @@ class NetworkPanelTest {
         compose.onNodeWithText("Test indisponible pour le moment").assertExists()
         assertEquals(now, app.settings.lastSpeedTestAt)
         compose.onNodeWithTag("speedtest").performClick()
-        compose.onNodeWithText("⏳ Réessaie dans 10 min", substring = true).assertExists()
+        compose.onNodeWithText("Réessaie dans 10 min", substring = true).assertExists()
         assertEquals(1, tests)
     }
 

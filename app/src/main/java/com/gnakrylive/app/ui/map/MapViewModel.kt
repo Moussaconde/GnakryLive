@@ -159,6 +159,41 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
 
     private var refreshJob: Job? = null
 
+    /** Mes lieux favoris (maison, travail, boutique), à jour dès qu'ils changent. */
+    val places: StateFlow<List<com.gnakrylive.app.data.local.Favorite>> = app.db.favorites().all()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Ce qui se passe près de chez moi : courant de mes quartiers, puis signalements proches. */
+    val alerts: StateFlow<List<com.gnakrylive.app.domain.Alert>> = combine(_state, _quartier, places) { s, q, favs ->
+        com.gnakrylive.app.domain.Alerts.build(s, app.quartiers, listOf(q) + favs.map { it.quartier })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Onglet Trafic, Courant ou Réseau : la carte ne montre que cette couche. */
+    fun showLayer(l: Layer) {
+        if (_layers.value.visible != setOf(l)) _layers.value = MapLayers(setOf(l), l)
+    }
+
+    /** Alerte « courant » d'un lieu activée ou coupée (abonnement push mis à jour). */
+    fun setPowerAlert(place: com.gnakrylive.app.data.local.Favorite, on: Boolean) {
+        viewModelScope.launch {
+            app.db.favorites().upsert(place.copy(alertPower = on))
+            runCatching { app.syncPushTopics() }
+        }
+    }
+
+    /** Mesure réseau automatique (réglages). */
+    private val _measure = MutableStateFlow(app.settings.networkMeasureConsent)
+    val measure: StateFlow<Boolean> = _measure.asStateFlow()
+
+    fun setMeasure(on: Boolean) {
+        app.settings.networkMeasureConsent = on
+        _measure.value = on
+        if (on) Schedules.enableNetworkMeasure(app) else Schedules.disableNetworkMeasure(app)
+    }
+
+    /** Quartier de l'usager (id ou ancien texte), pour l'en-tête et les écrans. */
+    val quartierFlow: StateFlow<String?> = _quartier.asStateFlow()
+
     fun selectLayer(l: Layer) {
         _layers.value = _layers.value.select(l)
         app.settings.mapLayers = _layers.value.encode()

@@ -55,6 +55,7 @@ Commandes utiles :
 ./gradlew assembleDebug          # APK de test
 ./gradlew assembleRelease        # APK optimisé (R8) : vérifier sa taille
 ./gradlew testDebugUnitTest lintDebug
+CED_SCREENSHOTS=docs/captures ./gradlew testDebugUnitTest --tests '*ScreenshotsTest'   # captures de chaque écran
 ```
 
 ## Démarrer (développeur serveur)
