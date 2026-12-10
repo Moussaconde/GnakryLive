@@ -32,6 +32,12 @@ android {
         buildConfigField("String", "TILE_URL", "\"${prop("cedTileUrl")}\"")
         buildConfigField("String", "MAP_PACK_URL", "\"${prop("cedMapPackUrl")}\"")
         buildConfigField("String", "SPEEDTEST_URL", "\"${prop("cedSpeedTestUrl")}\"")
+        // Notifications push (Firebase Cloud Messaging). Vide = pas de push, l'appli fonctionne quand même.
+        // Valeurs publiques du fichier google-services.json : pas besoin du plugin Google Services.
+        buildConfigField("String", "FIREBASE_APP_ID", "\"${prop("cedFirebaseAppId")}\"")
+        buildConfigField("String", "FIREBASE_API_KEY", "\"${prop("cedFirebaseApiKey")}\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${prop("cedFirebaseProjectId")}\"")
+        buildConfigField("String", "FIREBASE_SENDER_ID", "\"${prop("cedFirebaseSenderId")}\"")
     }
 
     // Une seule langue embarquée au MVP : on retire les traductions des bibliothèques.
@@ -135,6 +141,8 @@ dependencies {
     ksp(libs.room.compiler)
 
     implementation(libs.work.runtime.ktx)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     implementation(libs.osmdroid)
 
     testImplementation(libs.junit)

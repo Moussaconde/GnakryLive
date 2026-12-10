@@ -74,6 +74,7 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
 
     val reporting by vm.reporting.collectAsStateWithLifecycle()
     val selected by vm.selected.collectAsStateWithLifecycle()
+    val powerHere by vm.powerHere.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     // Type à re-signaler si l'usager accorde la position depuis le message.
@@ -153,9 +154,16 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
                 Surface(shape = RoundedCornerShape(20.dp), tonalElevation = 4.dp, shadowElevation = 6.dp) {
                     Box(Modifier.padding(12.dp).testTag("panel-${focus.name.lowercase()}")) {
                         when (focus) {
-                            Layer.TRAFFIC, Layer.POWER -> ReportButtons(ReportType.of(focus), reporting) {
+                            Layer.TRAFFIC -> ReportButtons(ReportType.of(focus), reporting) {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 vm.report(it)
+                            }
+                            Layer.POWER -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                powerHere?.let { PowerHereLine(it) }
+                                ReportButtons(ReportType.of(focus), reporting) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    vm.report(it)
+                                }
                             }
                             Layer.NETWORK -> NetworkPanel(speed, vm)
                         }
@@ -231,6 +239,32 @@ private fun NetworkPanel(speed: SpeedUi, vm: MapViewModel) {
         speed.text?.let { Text(it, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
         // TODO(MVP) : note de chaque opérateur dans le quartier sur 7 jours (state.network).
     }
+}
+
+/** « 💡 Courant revenu à Madina depuis 14:05 » : l'état de mon quartier d'un coup d'œil. */
+@Composable
+private fun PowerHereLine(p: PowerHere) {
+    val s = p.status
+    val (icon, text) = when {
+        s == null -> "❔" to stringResource(R.string.power_here_unknown, p.quartier)
+        // Heure inconnue (since absent) : on n'affiche pas une date de 1970.
+        s.on && s.since <= 0 -> "💡" to stringResource(R.string.power_here_on_now, p.quartier)
+        s.on -> "💡" to stringResource(R.string.power_here_on, p.quartier, formatSince(s.since))
+        s.since <= 0 -> "🕯️" to stringResource(R.string.power_here_off_now, p.quartier)
+        else -> "🕯️" to stringResource(R.string.power_here_off, p.quartier, formatSince(s.since))
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().testTag("power-here")) {
+        Text(icon, fontSize = 28.sp)
+        Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 10.dp))
+    }
+}
+
+/** Heure seule si c'est aujourd'hui (« 14:05 »), sinon jour et heure (« 09/12 22:40 »). */
+fun formatSince(epochSec: Long, now: Long = System.currentTimeMillis(), zone: java.util.TimeZone = java.util.TimeZone.getDefault()): String {
+    val day = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.FRANCE).apply { timeZone = zone }
+    val ms = epochSec * 1000
+    val pattern = if (day.format(java.util.Date(ms)) == day.format(java.util.Date(now))) "HH:mm" else "dd/MM HH:mm"
+    return java.text.SimpleDateFormat(pattern, java.util.Locale.FRANCE).apply { timeZone = zone }.format(java.util.Date(ms))
 }
 
 /** Question posée selon le type : « Toujours bouché ? », « Toujours coupé ? »… */

@@ -48,6 +48,12 @@ jobs:
         run: ./gradlew lintDebug
 
       - name: APK debug et release (R8)
+        # Firebase seulement ici : les tests tournent sans push (Firebase non démarré sous Robolectric).
+        env:
+          ORG_GRADLE_PROJECT_cedFirebaseAppId: ${{ vars.CED_FIREBASE_APP_ID }}
+          ORG_GRADLE_PROJECT_cedFirebaseApiKey: ${{ vars.CED_FIREBASE_API_KEY }}
+          ORG_GRADLE_PROJECT_cedFirebaseProjectId: ${{ vars.CED_FIREBASE_PROJECT_ID }}
+          ORG_GRADLE_PROJECT_cedFirebaseSenderId: ${{ vars.CED_FIREBASE_SENDER_ID }}
         run: ./gradlew assembleDebug assembleRelease
 
       - name: Contrôle de la taille (budget 15 Mo installés)

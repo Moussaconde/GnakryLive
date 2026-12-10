@@ -43,3 +43,4 @@ Réponse (exemple) :
 ```
 
 `ok` : signalement confirmé ; `me` : signalement de l'appelant (on ne lui propose pas de le confirmer).
+
