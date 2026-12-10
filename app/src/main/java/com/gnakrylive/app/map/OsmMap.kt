@@ -79,12 +79,14 @@ private fun createMapView(context: Context, center: GeoPoint?): MapView = MapVie
 /** Quartiers d'abord (grands disques pâles), signalements par-dessus. */
 private fun render(mapView: MapView, folder: FolderOverlay, marks: List<MapMark>, onReportClick: (Long) -> Unit) {
     folder.items.clear()
-    marks.sortedBy { it.reportId != null }.forEach { m ->
+    marks.sortedBy { it.reportId != null || it.mine }.forEach { m ->
         val circle = Polygon().apply {
             setPoints(Polygon.pointsAsCircle(GeoPoint(m.lat, m.lon), m.radiusM))
             fillPaint.color = withAlpha(m.color, if (m.strong) 140 else 80)
             outlinePaint.color = m.color
-            outlinePaint.strokeWidth = 2f
+            outlinePaint.strokeWidth = if (m.mine) 4f else 2f
+            // Mon signalement en attente d'envoi : contour pointillé.
+            if (m.mine) outlinePaint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(12f, 8f), 0f)
             val id = m.reportId
             setOnClickListener { _, _, _ ->
                 if (id != null) onReportClick(id)
@@ -97,7 +99,7 @@ private fun render(mapView: MapView, folder: FolderOverlay, marks: List<MapMark>
             folder.add(
                 Marker(mapView).apply {
                     position = GeoPoint(m.lat, m.lon)
-                    setTextIcon(icon)
+                    this.icon = EmojiIcons.get(mapView.context, icon)
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                     setInfoWindow(null)
                     setOnMarkerClickListener { _, _ ->
@@ -111,3 +113,24 @@ private fun render(mapView: MapView, folder: FolderOverlay, marks: List<MapMark>
 }
 
 private fun withAlpha(color: Int, alpha: Int) = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+
+/**
+ * Icônes emoji converties en images une seule fois puis réutilisées
+ * (quelques Ko en mémoire, important sur les téléphones à 2 Go).
+ */
+private object EmojiIcons {
+    private val cache = HashMap<String, android.graphics.drawable.BitmapDrawable>()
+
+    fun get(context: Context, emoji: String) = cache.getOrPut(emoji) {
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 22f * context.resources.displayMetrics.density
+            textAlign = android.graphics.Paint.Align.CENTER
+        }
+        // Au moins 1 px : certains téléphones (ou les tests) mesurent 0 pour un emoji inconnu.
+        val w = paint.measureText(emoji).toInt().coerceAtLeast(1)
+        val h = (paint.descent() - paint.ascent()).toInt().coerceAtLeast(1)
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(bmp).drawText(emoji, w / 2f, -paint.ascent(), paint)
+        android.graphics.drawable.BitmapDrawable(context.resources, bmp)
+    }
+}

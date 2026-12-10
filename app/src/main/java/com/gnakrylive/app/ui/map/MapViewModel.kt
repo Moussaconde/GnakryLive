@@ -5,7 +5,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gnakrylive.app.App
 import com.gnakrylive.app.domain.Layer
+import com.gnakrylive.app.domain.LiveReport
 import com.gnakrylive.app.domain.LiveState
+import com.gnakrylive.app.domain.ReportPolicy
 import com.gnakrylive.app.domain.ReportType
 import com.gnakrylive.app.location.LocationProvider
 import com.gnakrylive.app.map.MapLayers
@@ -20,15 +22,23 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.osmdroid.util.GeoPoint
 
 sealed interface UiEvent {
-    data object Sent : UiEvent
-    data object Queued : UiEvent
+    /** Signalement enregistré ; [queued] = pas de réseau, envoi automatique plus tard. */
+    data class Reported(val type: ReportType, val queued: Boolean) : UiEvent
+    /** Trafic sans position : localisation coupée ou non autorisée. */
+    data class NeedsLocation(val permissionMissing: Boolean) : UiEvent
+    data object OutsideCity : UiEvent
+    data class TooSoon(val waitSeconds: Int) : UiEvent
 }
 
 data class SpeedUi(val running: Boolean = false, val text: String? = null)
@@ -43,17 +53,34 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     private val _state = MutableStateFlow(repo.cachedState())
     val state: StateFlow<LiveState> = _state.asStateFlow()
 
-    /** Éléments à dessiner, recalculés quand l'état ou les couches changent. */
-    val marks: StateFlow<List<MapMark>> = combine(_state, _layers) { s, l -> MapMarks.build(s, l.visible, app.quartiers) }
+    /** Mes signalements en file d'attente, affichés tout de suite sur la carte. */
+    private val mine = repo.pendingReports.map { list ->
+        list.mapNotNull { p -> if (p.lat == null || p.lon == null) null else LiveReport(0, p.type, p.lat, p.lon, false) }
+    }
+
+    /** Éléments à dessiner, recalculés quand l'état, les couches ou mes signalements changent. */
+    val marks: StateFlow<List<MapMark>> = combine(_state, _layers, mine) { s, l, m -> MapMarks.build(s, l.visible, app.quartiers, m) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Type en cours de signalement (recherche de la position) : boutons désactivés pendant ce temps. */
+    private val _reporting = MutableStateFlow<ReportType?>(null)
+    val reporting: StateFlow<ReportType?> = _reporting.asStateFlow()
+
+    /** Remplaçables dans les tests. */
+    internal var locate: suspend () -> Pair<Double, Double>? = {
+        LocationProvider.current(app, timeoutMs = 6_000)?.let { it.latitude to it.longitude }
+    }
+    internal var clock: () -> Long = System::currentTimeMillis
+    internal var online: () -> Boolean = ::isOnline
 
     /** Centre de la carte à l'ouverture : le quartier de l'usager. */
     val center: GeoPoint? = app.quartiers.resolve(app.settings.quartier)?.let { GeoPoint(it.lat, it.lon) }
 
     val pending: StateFlow<Int> = repo.pendingCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
-    private val _events = MutableStateFlow<UiEvent?>(null)
-    val events: StateFlow<UiEvent?> = _events.asStateFlow()
+    /** Événements à afficher une seule fois (message en bas de l'écran). */
+    private val _events = Channel<UiEvent>(Channel.BUFFERED)
+    val events: Flow<UiEvent> = _events.receiveAsFlow()
 
     private val _speed = MutableStateFlow(SpeedUi())
     val speed: StateFlow<SpeedUi> = _speed.asStateFlow()
@@ -78,10 +105,35 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
 
     fun stopRefreshing() { refreshJob?.cancel() }
 
-    fun report(type: ReportType) = viewModelScope.launch {
-        val loc = LocationProvider.current(app)
-        repo.report(type, loc?.latitude, loc?.longitude)
-        _events.value = if (isOnline()) UiEvent.Sent else UiEvent.Queued
+    /**
+     * Signalement en 1 geste : position automatique, contrôles locaux, mise en file d'attente.
+     * Un seul signalement à la fois ; l'anti double appui est vérifié avant d'attendre la position.
+     */
+    fun report(type: ReportType) {
+        if (_reporting.value != null) return
+        _reporting.value = type
+        viewModelScope.launch {
+            try {
+                ReportPolicy.waitSeconds(clock(), repo.lastReportedAt(type))?.let {
+                    _events.send(UiEvent.TooSoon(it))
+                    return@launch
+                }
+                val loc = locate()
+                val now = clock()
+                val event = when (val d = ReportPolicy.decide(type, loc?.first, loc?.second, now, repo.lastReportedAt(type))) {
+                    ReportPolicy.Decision.Accept -> {
+                        repo.report(type, loc?.first, loc?.second, now)
+                        UiEvent.Reported(type, queued = !online())
+                    }
+                    ReportPolicy.Decision.NeedsLocation -> UiEvent.NeedsLocation(!LocationProvider.hasPermission(app))
+                    ReportPolicy.Decision.OutsideCity -> UiEvent.OutsideCity
+                    is ReportPolicy.Decision.TooSoon -> UiEvent.TooSoon(d.waitSeconds)
+                }
+                _events.send(event)
+            } finally {
+                _reporting.value = null
+            }
+        }
     }
 
     fun runSpeedTest(labelFormatter: (operator: String, tech: String, kbps: Int) -> String, unavailable: String) =
@@ -103,7 +155,6 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
             _speed.value = SpeedUi(text = labelFormatter(cell?.operatorName ?: "?", cell?.tech ?: "?", result.downKbps))
         }
 
-    fun consumeEvent() { _events.value = null }
 
     private fun isOnline(): Boolean {
         val cm = app.getSystemService(android.net.ConnectivityManager::class.java) ?: return false

@@ -1,6 +1,7 @@
 package com.gnakrylive.app.map
 
 import com.gnakrylive.app.domain.Layer
+import com.gnakrylive.app.domain.LiveReport
 import com.gnakrylive.app.domain.LiveState
 import com.gnakrylive.app.domain.QuartierCatalog
 import com.gnakrylive.app.domain.ReportType
@@ -25,6 +26,8 @@ data class MapMark(
     /** Signalement cliquable (pour « toujours bouché ? ») ; null pour les quartiers. */
     val reportId: Long? = null,
     val quartierId: String? = null,
+    /** Mon signalement, encore dans la file d'attente du téléphone. */
+    val mine: Boolean = false,
 )
 
 /**
@@ -36,15 +39,27 @@ object MapMarks {
     private val POWER_TYPES = ReportType.of(Layer.POWER).map { it.code }.toSet()
     private const val QUARTIER_RADIUS_M = 450.0
 
-    fun build(state: LiveState, layers: Set<Layer>, catalog: QuartierCatalog): List<MapMark> = buildList {
+    /**
+     * [mine] : mes signalements pas encore envoyés, affichés tout de suite (pâles, non cliquables)
+     * pour que l'usager voie que son geste a été pris en compte, même sans réseau.
+     */
+    fun build(
+        state: LiveState,
+        layers: Set<Layer>,
+        catalog: QuartierCatalog,
+        mine: List<LiveReport> = emptyList(),
+    ): List<MapMark> = buildList {
         if (Layer.POWER in layers) addAll(power(state, catalog))
         if (Layer.NETWORK in layers) addAll(network(state, catalog))
-        if (Layer.POWER in layers) addAll(reports(state, POWER_TYPES, Layer.POWER))
-        if (Layer.TRAFFIC in layers) addAll(reports(state, TRAFFIC_TYPES, Layer.TRAFFIC))
+        if (Layer.POWER in layers) addAll(reports(state.reports, POWER_TYPES, Layer.POWER))
+        if (Layer.TRAFFIC in layers) addAll(reports(state.reports, TRAFFIC_TYPES, Layer.TRAFFIC))
+        if (Layer.POWER in layers) addAll(reports(mine, POWER_TYPES, Layer.POWER, pending = true))
+        if (Layer.TRAFFIC in layers) addAll(reports(mine, TRAFFIC_TYPES, Layer.TRAFFIC, pending = true))
     }
 
-    /** Signalements individuels (cliquables pour confirmer ou démentir). */
-    private fun reports(state: LiveState, types: Set<String>, layer: Layer) = state.reports.filter { it.type in types }.map { r ->
+    /** Signalements individuels (cliquables pour confirmer ou démentir, sauf les miens en attente). */
+    private fun reports(list: List<LiveReport>, types: Set<String>, layer: Layer, pending: Boolean = false) =
+        list.filter { it.type in types }.map { r ->
         MapMark(
             layer = layer, lat = r.lat, lon = r.lon,
             radiusM = if (r.confirmed) 120.0 else 70.0,
@@ -55,7 +70,8 @@ object MapMarks {
             },
             strong = r.confirmed,
             icon = ReportType.entries.firstOrNull { it.code == r.type }?.icon,
-            reportId = r.id,
+            reportId = r.id.takeUnless { pending },
+            mine = pending,
         )
     }
 

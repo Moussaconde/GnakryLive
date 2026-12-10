@@ -3,6 +3,7 @@ package com.gnakrylive.app.ui.map
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -11,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gnakrylive.app.App
 import com.gnakrylive.app.map.MapLayers
 import com.gnakrylive.app.testing.WorkManagerRule
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -31,7 +33,10 @@ class MapScreenTest {
         app.settings.quartier = "matam-madina"
         app.settings.mapLayers = null
         // ViewModel créé avec l'Application de ce test (la fabrique par défaut garde celle du premier test).
-        val vm = MapViewModel(app)
+        val vm = MapViewModel(app).apply {
+            locate = { 9.548 to -13.645 }
+            online = { true }
+        }
         compose.setContent { MapScreen(vm) }
     }
 
@@ -40,6 +45,13 @@ class MapScreenTest {
         compose.onNodeWithTag("map").assertExists()
         compose.onNodeWithTag("panel-traffic").assertExists()
         compose.onNodeWithText("Bouchon").assertExists()
+    }
+
+    @Test
+    fun oneTapReportShowsThanksAndAppearsInQueue() {
+        compose.onNodeWithTag("report-traffic_jam").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("🚗 Merci ! Signalement envoyé").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf("traffic_jam"), runBlocking { app.db.outbox().reports() }.map { it.type })
     }
 
     @Test
