@@ -13,6 +13,8 @@ data class OnboardingState(
     /** Favoris : type -> id de quartier. La maison reprend le quartier choisi par défaut. */
     val favorites: Map<FavoriteKind, String> = emptyMap(),
     val measureConsent: Boolean = true,
+    /** Modification depuis la carte : on commence au quartier et on ne revient pas à la bienvenue. */
+    val editing: Boolean = false,
 ) {
     enum class Step { WELCOME, QUARTIER, FAVORITES, MEASURE }
 
@@ -35,7 +37,16 @@ data class OnboardingState(
         return copy(step = nextStep, favorites = favs)
     }
 
-    fun back(): OnboardingState = if (step == Step.WELCOME) this else copy(step = Step.entries[step.ordinal - 1])
+    /** En modification, « Retour » depuis le quartier quitte l'écran (voir [canGoBack]). */
+    val canGoBack: Boolean get() = step != firstStep
+
+    val firstStep: Step get() = if (editing) Step.QUARTIER else Step.WELCOME
+
+    /** Numéro d'étape affiché (1..[stepCount]). */
+    val stepNumber: Int get() = step.ordinal - firstStep.ordinal + 1
+    val stepCount: Int get() = Step.entries.size - firstStep.ordinal
+
+    fun back(): OnboardingState = if (!canGoBack) this else copy(step = Step.entries[step.ordinal - 1])
 
     /** Si la maison reprenait l'ancien quartier, elle suit le nouveau choix. */
     fun selectQuartier(id: String): OnboardingState {
@@ -51,5 +62,9 @@ data class OnboardingState(
 
     companion object {
         const val MAX_FAVORITES = 3
+
+        /** Reprend les réglages enregistrés pour les modifier (bouton ⚙️ de la carte). */
+        fun forEdit(quartierId: String?, favorites: Map<FavoriteKind, String>, measureConsent: Boolean) =
+            OnboardingState(Step.QUARTIER, quartierId, favorites.entries.take(MAX_FAVORITES).associate { it.toPair() }, measureConsent, editing = true)
     }
 }

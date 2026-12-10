@@ -32,6 +32,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,15 +64,43 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun OnboardingScreen(onDone: () -> Unit) {
+    val app = LocalContext.current.applicationContext as App
+    OnboardingFlow(OnboardingState(quartierId = app.quartiers.resolve(app.settings.quartier)?.id), onDone, onCancel = {})
+}
+
+/**
+ * Modifier mon quartier, mes lieux et l'accord de mesure depuis la carte :
+ * mêmes écrans que la première ouverture, pré-remplis, sans l'étape de bienvenue.
+ */
+@Composable
+fun EditPlacesScreen(onDone: () -> Unit) {
+    val app = LocalContext.current.applicationContext as App
+    val initial by produceState<OnboardingState?>(null) {
+        val favorites = app.db.favorites().list()
+            .mapNotNull { f -> FavoriteKind.of(f.kind)?.let { k -> f.quartier?.let { k to it } } }
+            .toMap()
+        value = OnboardingState.forEdit(app.quartiers.resolve(app.settings.quartier)?.id, favorites, app.settings.networkMeasureConsent)
+    }
+    // Pendant la lecture des favoris (quelques ms) : « retour » ramène à la carte.
+    BackHandler(enabled = initial == null) { onDone() }
+    initial?.let { OnboardingFlow(it, onDone, onCancel = onDone) }
+}
+
+@Composable
+private fun OnboardingFlow(initial: OnboardingState, onDone: () -> Unit, onCancel: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as App
     val catalog = app.quartiers
     val scope = rememberCoroutineScope()
-    var state by rememberSaveable(stateSaver = StateSaver) {
-        mutableStateOf(OnboardingState(quartierId = catalog.resolve(app.settings.quartier)?.id))
+    var state by rememberSaveable(stateSaver = StateSaver) { mutableStateOf(initial) }
+    // Bouton « retour » du téléphone : étape précédente, ou quitter la modification.
+    var saving by remember { mutableStateOf(false) }
+    // Pendant l'enregistrement, « retour » est ignoré (sinon le bouton resterait bloqué).
+    BackHandler(enabled = state.canGoBack || state.editing || saving) {
+        if (saving) return@BackHandler
+        if (state.canGoBack) state = state.back() else onCancel()
     }
 
-    var saving by remember { mutableStateOf(false) }
     val finish: () -> Unit = {
         scope.launch {
             OnboardingSaver(app).save(state)
@@ -83,7 +113,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            stringResource(R.string.onboarding_step, state.step.ordinal + 1, Step.entries.size),
+            stringResource(R.string.onboarding_step, state.stepNumber, state.stepCount),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -96,8 +126,12 @@ fun OnboardingScreen(onDone: () -> Unit) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (state.step != Step.WELCOME) {
-                OutlinedButton(onClick = { state = state.back() }, modifier = Modifier.weight(1f).height(64.dp)) {
+            if (state.canGoBack || state.editing) {
+                OutlinedButton(
+                    onClick = { if (state.canGoBack) state = state.back() else onCancel() },
+                    enabled = !saving,
+                    modifier = Modifier.weight(1f).height(64.dp).testTag("onboarding-back"),
+                ) {
                     Text(stringResource(R.string.onboarding_back))
                 }
             }
@@ -107,19 +141,32 @@ fun OnboardingScreen(onDone: () -> Unit) {
                         state = state.next()
                     } else if (!saving) {
                         saving = true
-                        finalPermissions.launch(
-                            buildList {
-                                add(Manifest.permission.ACCESS_COARSE_LOCATION)
-                                add(Manifest.permission.ACCESS_FINE_LOCATION)
-                                if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-                            }.toTypedArray()
-                        )
+                        // En modification, les permissions ont déjà été demandées à la première ouverture.
+                        if (state.editing) {
+                            finish()
+                        } else {
+                            finalPermissions.launch(
+                                buildList {
+                                    add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                    add(Manifest.permission.ACCESS_FINE_LOCATION)
+                                    if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+                                }.toTypedArray()
+                            )
+                        }
                     }
                 },
                 enabled = state.canContinue && !saving,
                 modifier = Modifier.weight(1f).height(64.dp),
             ) {
-                Text(stringResource(if (state.isLast) R.string.onboarding_start else R.string.onboarding_next))
+                Text(
+                    stringResource(
+                        when {
+                            !state.isLast -> R.string.onboarding_next
+                            state.editing -> R.string.edit_places_save
+                            else -> R.string.onboarding_start
+                        }
+                    )
+                )
             }
         }
     }
@@ -281,6 +328,7 @@ private val StateSaver = Saver<OnboardingState, String>(
             s.quartierId.orEmpty(),
             s.favorites.entries.joinToString(";") { "${it.key.code}=${it.value}" },
             s.measureConsent.toString(),
+            s.editing.toString(),
         ).joinToString("|")
     },
     restore = { raw ->
@@ -293,6 +341,7 @@ private val StateSaver = Saver<OnboardingState, String>(
                 FavoriteKind.of(k)?.let { it to v }
             }.toMap(),
             measureConsent = p[3].toBoolean(),
+            editing = p.getOrNull(4).toBoolean(),
         )
     },
 )
