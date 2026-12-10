@@ -1,3 +1,5 @@
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +7,9 @@ plugins {
 }
 
 fun prop(name: String): String = (findProperty(name) as String?).orEmpty()
+
+// Signature de release : fournie par la CI (secrets) ; sinon clé de debug pour un APK installable de test.
+val releaseKeystore = prop("cedKeystoreFile").takeIf { it.isNotEmpty() }?.let { rootProject.file(it) }?.takeIf { it.exists() }
 
 android {
     namespace = "com.gnakrylive.app"
@@ -15,8 +20,10 @@ android {
         applicationId = "com.gnakrylive.app"
         minSdk = 26          // Android 8.0
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // La CI passe le numéro d'exécution : chaque APK publié a un versionCode plus grand que le précédent.
+        versionCode = prop("cedVersionCode").toIntOrNull() ?: 1
+        versionName = prop("cedVersionName").ifEmpty { "0.1.0" }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "API_URL", "\"${prop("cedApiUrl")}\"")
         buildConfigField("String", "ANON_KEY", "\"${prop("cedAnonKey")}\"")
@@ -30,8 +37,20 @@ android {
         localeFilters += listOf("fr")
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = prop("cedKeystorePassword")
+                keyAlias = prop("cedKeyAlias")
+                keyPassword = prop("cedKeyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             // R8 : supprime le code et les ressources inutilisés -> APK de quelques Mo.
             isMinifyEnabled = true
             isShrinkResources = true
@@ -42,6 +61,8 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
+            // Rapport de couverture des tests (JaCoCo intégré à AGP).
+            enableUnitTestCoverage = true
         }
     }
 
@@ -62,6 +83,23 @@ android {
             "/kotlin/**",
             "DebugProbesKt.bin",
         )
+    }
+
+    testOptions {
+        unitTests {
+            // Robolectric : tests Android (Room, WorkManager, écrans Compose) sur la JVM, sans émulateur.
+            isIncludeAndroidResources = true
+            all {
+                it.maxHeapSize = "2g"
+                // Nécessaire pour que la couverture compte le code exécuté sous Robolectric.
+                it.extensions.configure(JacocoTaskExtension::class) {
+                    isIncludeNoLocationClasses = true
+                    excludes = listOf("jdk.internal.*")
+                }
+                it.testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+            }
+        }
+        animationsDisabled = true
     }
 
     lint {
@@ -96,4 +134,18 @@ dependencies {
     implementation(libs.osmdroid)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.room.testing)
+    testImplementation(libs.work.testing)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
+
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
 }
