@@ -36,5 +36,7 @@ class ReportPolicyTest {
         assertEquals(1, ReportPolicy.waitSeconds(now, now - 59_500))
         assertNull(ReportPolicy.waitSeconds(now, now - 60_000))
         assertNull(ReportPolicy.waitSeconds(now, null))
+        // Horloge reculée d'une heure depuis le dernier signalement : pas de blocage.
+        assertNull(ReportPolicy.waitSeconds(now, now + 3_600_000))
     }
 }

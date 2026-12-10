@@ -25,8 +25,11 @@ object ReportPolicy {
 
     /** Secondes à attendre avant de re-signaler le même type, ou null si c'est possible. */
     fun waitSeconds(now: Long, lastSameTypeAt: Long?): Int? {
-        if (lastSameTypeAt == null || now - lastSameTypeAt >= COOLDOWN_MS) return null
-        return ((COOLDOWN_MS - (now - lastSameTypeAt) + 999) / 1000).toInt()
+        if (lastSameTypeAt == null) return null
+        val elapsed = now - lastSameTypeAt
+        // Horloge du téléphone reculée (heure réseau corrigée) : on ne bloque pas l'usager.
+        if (elapsed < 0 || elapsed >= COOLDOWN_MS) return null
+        return ((COOLDOWN_MS - elapsed + 999) / 1000).toInt()
     }
 
     fun decide(type: ReportType, lat: Double?, lon: Double?, now: Long, lastSameTypeAt: Long?): Decision {

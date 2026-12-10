@@ -24,6 +24,17 @@ object LocationProvider {
     fun hasPermission(context: Context) =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    /** Pourquoi la position manque : sert à dire à l'usager quoi faire. */
+    enum class Missing { NO_PERMISSION, DISABLED, NOT_FOUND }
+
+    fun whyMissing(context: Context): Missing {
+        if (!hasPermission(context)) return Missing.NO_PERMISSION
+        val lm = context.getSystemService(LocationManager::class.java) ?: return Missing.DISABLED
+        val enabled = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+            .any { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+        return if (enabled) Missing.NOT_FOUND else Missing.DISABLED
+    }
+
     @SuppressLint("MissingPermission")
     suspend fun current(context: Context, timeoutMs: Long = 8_000): Location? {
         if (!hasPermission(context)) return null

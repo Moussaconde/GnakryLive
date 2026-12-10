@@ -16,6 +16,7 @@ import com.gnakrylive.app.map.MapMarks
 import com.gnakrylive.app.network.CellReader
 import com.gnakrylive.app.network.SpeedTest
 import com.gnakrylive.app.work.Schedules
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,10 +36,11 @@ import org.osmdroid.util.GeoPoint
 sealed interface UiEvent {
     /** Signalement enregistré ; [queued] = pas de réseau, envoi automatique plus tard. */
     data class Reported(val type: ReportType, val queued: Boolean) : UiEvent
-    /** Trafic sans position : localisation coupée ou non autorisée. */
-    data class NeedsLocation(val permissionMissing: Boolean) : UiEvent
+    /** Trafic sans position : [type] est re-signalé automatiquement si l'usager accorde la permission. */
+    data class NeedsLocation(val type: ReportType, val why: LocationProvider.Missing) : UiEvent
     data object OutsideCity : UiEvent
     data class TooSoon(val waitSeconds: Int) : UiEvent
+    data object Failed : UiEvent
 }
 
 data class SpeedUi(val running: Boolean = false, val text: String? = null)
@@ -53,9 +55,17 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     private val _state = MutableStateFlow(repo.cachedState())
     val state: StateFlow<LiveState> = _state.asStateFlow()
 
-    /** Mes signalements en file d'attente, affichés tout de suite sur la carte. */
+    /**
+     * Mes signalements en file d'attente, affichés tout de suite sur la carte ;
+     * sans position (courant), ils sont placés au centre du quartier déclaré.
+     */
     private val mine = repo.pendingReports.map { list ->
-        list.mapNotNull { p -> if (p.lat == null || p.lon == null) null else LiveReport(0, p.type, p.lat, p.lon, false) }
+        list.mapNotNull { p ->
+            val q = app.quartiers.resolve(p.quartier)
+            val lat = p.lat ?: q?.lat ?: return@mapNotNull null
+            val lon = p.lon ?: q?.lon ?: return@mapNotNull null
+            LiveReport(0, p.type, lat, lon, false)
+        }
     }
 
     /** Éléments à dessiner, recalculés quand l'état, les couches ou mes signalements changent. */
@@ -72,6 +82,7 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     }
     internal var clock: () -> Long = System::currentTimeMillis
     internal var online: () -> Boolean = ::isOnline
+    internal var whyNoLocation: () -> LocationProvider.Missing = { LocationProvider.whyMissing(app) }
 
     /** Centre de la carte à l'ouverture : le quartier de l'usager. */
     val center: GeoPoint? = app.quartiers.resolve(app.settings.quartier)?.let { GeoPoint(it.lat, it.lon) }
@@ -105,6 +116,18 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
 
     fun stopRefreshing() { refreshJob?.cancel() }
 
+    init {
+        // Dès qu'un envoi réussit (la file diminue), on recharge l'état : mon signalement
+        // passe de « en attente » à « sur la carte » sans attendre 2 min.
+        viewModelScope.launch {
+            var previous = Int.MAX_VALUE
+            repo.pendingCount.collect { n ->
+                if (n < previous && previous != Int.MAX_VALUE) runCatching { repo.refreshState() }.onSuccess { _state.value = it }
+                previous = n
+            }
+        }
+    }
+
     /**
      * Signalement en 1 geste : position automatique, contrôles locaux, mise en file d'attente.
      * Un seul signalement à la fois ; l'anti double appui est vérifié avant d'attendre la position.
@@ -125,11 +148,16 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
                         repo.report(type, loc?.first, loc?.second, now)
                         UiEvent.Reported(type, queued = !online())
                     }
-                    ReportPolicy.Decision.NeedsLocation -> UiEvent.NeedsLocation(!LocationProvider.hasPermission(app))
+                    ReportPolicy.Decision.NeedsLocation -> UiEvent.NeedsLocation(type, whyNoLocation())
                     ReportPolicy.Decision.OutsideCity -> UiEvent.OutsideCity
                     is ReportPolicy.Decision.TooSoon -> UiEvent.TooSoon(d.waitSeconds)
                 }
                 _events.send(event)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Ex. permission retirée pendant la recherche de position : pas de plantage.
+                _events.send(UiEvent.Failed)
             } finally {
                 _reporting.value = null
             }

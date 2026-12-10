@@ -1,6 +1,14 @@
 package com.gnakrylive.app.ui.map
 
 import android.Manifest
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.gnakrylive.app.location.LocationProvider
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarDuration
@@ -65,9 +73,17 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
     val reporting by vm.reporting.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
-    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+    // Type à re-signaler si l'usager accorde la position depuis le message.
+    var retryType by remember { mutableStateOf<ReportType?>(null) }
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        val type = retryType
+        retryType = null
+        if (type != null && granted.values.any { it }) vm.report(type)
+    }
     suspend fun showEvent(e: UiEvent) {
         val res = context.resources
+        // Un nouveau message remplace l'ancien : le retour reste immédiat.
+        snackbar.currentSnackbarData?.dismiss()
         when (e) {
             is UiEvent.Reported -> {
                 // Retour immédiat : vibration + message avec l'icône du signalement.
@@ -76,18 +92,36 @@ fun MapScreen(vm: MapViewModel = viewModel()) {
                 snackbar.showSnackbar(msg, duration = SnackbarDuration.Short)
             }
             is UiEvent.NeedsLocation -> {
-                val action = if (e.permissionMissing) res.getString(R.string.report_allow_location) else null
-                val r = snackbar.showSnackbar("📍 " + res.getString(R.string.report_needs_location), actionLabel = action, duration = SnackbarDuration.Long)
+                val (text, action) = when (e.why) {
+                    LocationProvider.Missing.NO_PERMISSION -> R.string.report_needs_location to R.string.report_allow_location
+                    LocationProvider.Missing.DISABLED -> R.string.report_location_disabled to R.string.report_open_settings
+                    LocationProvider.Missing.NOT_FOUND -> R.string.report_location_not_found to null
+                }
+                val r = snackbar.showSnackbar(
+                    "📍 " + res.getString(text),
+                    actionLabel = action?.let(res::getString),
+                    duration = SnackbarDuration.Long,
+                )
                 if (r == SnackbarResult.ActionPerformed) {
-                    locationPermission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+                    if (e.why == LocationProvider.Missing.NO_PERMISSION) {
+                        retryType = e.type
+                        locationPermission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+                    } else {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+                    }
                 }
             }
+            UiEvent.Failed -> snackbar.showSnackbar("⚠️ " + res.getString(R.string.report_failed))
             UiEvent.OutsideCity -> snackbar.showSnackbar("🗺️ " + res.getString(R.string.report_outside_city))
             is UiEvent.TooSoon -> snackbar.showSnackbar("⏳ " + res.getString(R.string.report_too_soon, e.waitSeconds))
         }
     }
-    LaunchedEffect(vm) {
-        vm.events.collect { e -> showEvent(e) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(vm, lifecycleOwner) {
+        // Seulement quand l'écran est visible : un message n'est jamais « consommé » en arrière-plan.
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            vm.events.collect { e -> showEvent(e) }
+        }
     }
 
     Box(Modifier.fillMaxSize()) {

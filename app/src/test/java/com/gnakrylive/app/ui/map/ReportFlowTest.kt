@@ -36,6 +36,7 @@ class ReportFlowTest {
             locate = { position }
             clock = { now }
             online = { false }
+            whyNoLocation = { com.gnakrylive.app.location.LocationProvider.Missing.NO_PERMISSION }
         }
     }
 
@@ -72,7 +73,10 @@ class ReportFlowTest {
     @Test
     fun trafficWithoutPositionIsNotQueued() {
         position = null
-        assertEquals(UiEvent.NeedsLocation(permissionMissing = true), report(ReportType.FLOODED))
+        assertEquals(
+            UiEvent.NeedsLocation(ReportType.FLOODED, com.gnakrylive.app.location.LocationProvider.Missing.NO_PERMISSION),
+            report(ReportType.FLOODED),
+        )
         assertEquals(0, queued().size)
     }
 
@@ -90,6 +94,24 @@ class ReportFlowTest {
         position = 14.69 to -17.44
         assertEquals(UiEvent.OutsideCity, report(ReportType.TRAFFIC_JAM))
         assertEquals(0, queued().size)
+    }
+
+    @Test
+    fun locationErrorDoesNotCrash() {
+        vm.locate = { throw SecurityException("permission retirée") }
+        assertEquals(UiEvent.Failed, report(ReportType.TRAFFIC_JAM))
+        assertEquals(0, queued().size)
+    }
+
+    @Test
+    fun powerReportWithoutPositionIsShownAtQuartierCentre() {
+        position = null
+        app.settings.mapLayers = null
+        report(ReportType.POWER_OFF)
+        val mark = runBlocking {
+            withTimeout(5_000) { vm.marks.first { list -> list.any { it.mine } } }
+        }.single { it.mine }
+        assertEquals(9.61, mark.lat, 0.0) // centre de Kipé dans le référentiel
     }
 
     @Test

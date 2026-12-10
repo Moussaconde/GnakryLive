@@ -119,9 +119,13 @@ private fun withAlpha(color: Int, alpha: Int) = Color.argb(alpha, Color.red(colo
  * (quelques Ko en mémoire, important sur les téléphones à 2 Go).
  */
 private object EmojiIcons {
-    private val cache = HashMap<String, android.graphics.drawable.BitmapDrawable>()
+    private val cache = HashMap<Pair<String, Float>, android.graphics.drawable.BitmapDrawable>()
 
-    fun get(context: Context, emoji: String) = cache.getOrPut(emoji) {
+    /** Une copie par marqueur (les limites d'un Drawable sont modifiées à chaque dessin). */
+    fun get(context: Context, emoji: String): android.graphics.drawable.Drawable =
+        cached(context, emoji).constantState?.newDrawable(context.resources) ?: cached(context, emoji)
+
+    private fun cached(context: Context, emoji: String) = cache.getOrPut(emoji to context.resources.displayMetrics.density) {
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 22f * context.resources.displayMetrics.density
             textAlign = android.graphics.Paint.Align.CENTER
