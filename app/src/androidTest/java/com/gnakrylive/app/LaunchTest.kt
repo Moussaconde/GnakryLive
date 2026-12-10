@@ -29,7 +29,7 @@ class LaunchTest {
 
     @Test
     fun appStartsOnWelcomeScreen() {
-        compose.onNodeWithText("Commencer").assertExists()
+        compose.onNodeWithText("Continuer").assertExists()
         compose.onNodeWithText("📍 Bienvenue").assertIsDisplayed()
     }
 }
