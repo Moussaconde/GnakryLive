@@ -117,7 +117,9 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Le courant dans mon quartier, affiché en tête du panneau « Courant ». */
     val powerHere: StateFlow<PowerHere?> = _state.map { s ->
-        app.quartiers.resolve(app.settings.quartier)?.let { q -> PowerHere(q.nom, s.power[q.id]) }
+        val raw = app.settings.quartier
+        // Clé serveur = id du référentiel, ou texte déclaré par les anciennes versions.
+        app.quartiers.resolve(raw)?.let { q -> PowerHere(q.nom, s.power[q.id] ?: raw?.let { s.power[it] }) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Type en cours de signalement (recherche de la position) : boutons désactivés pendant ce temps. */

@@ -42,7 +42,23 @@ class PowerHereTest {
     @Test
     fun showsPowerBack() {
         show(""""QID":{"s":"on","since":1796900000}""")
-        compose.onNodeWithText("Courant revenu à ${app.quartiers.all[0].nom} depuis", substring = true).assertExists()
+        compose.onNodeWithText("Courant présent à ${app.quartiers.all[0].nom} depuis", substring = true).assertExists()
+    }
+
+    @Test
+    fun unknownTimeIsNotShownAs1970() {
+        show(""""QID":{"s":"off"}""")
+        compose.onNodeWithText("Courant coupé à ${app.quartiers.all[0].nom}").assertExists()
+    }
+
+    @Test
+    fun findsStatusStoredUnderTheOldFreeTextName() {
+        val q = app.quartiers.all[0]
+        app.settings.quartier = q.nom
+        app.settings.mapLayers = MapLayers().select(Layer.POWER).encode()
+        app.settings.lastLiveStateJson = """{"power":{"${q.nom}":{"s":"off","since":1796900000}}}"""
+        compose.setContent { MapScreen(MapViewModel(app)) }
+        compose.onNodeWithText("Courant coupé à ${q.nom} depuis", substring = true).assertExists()
     }
 
     @Test

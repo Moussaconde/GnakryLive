@@ -22,6 +22,9 @@ class PowerWatchWorker(context: Context, params: WorkerParameters) : CoroutineWo
         return try {
             PowerWatch(app).check()
             Result.success()
+        } catch (e: com.gnakrylive.app.data.remote.ApiClient.HttpException) {
+            // 4xx (fonction pas encore déployée, requête refusée) : inutile d'insister, on attend l'heure suivante.
+            if (e.code in 400..499 && e.code != 401 && e.code != 429) Result.success() else Result.retry()
         } catch (e: IOException) {
             Result.retry()
         } catch (e: org.json.JSONException) {
@@ -40,7 +43,10 @@ class PowerWatch(
         LiveStateParser.parsePower(app.api.rpcObject("get_power_status", JSONObject().put("keys", JSONArray(keys))))
     },
 ) {
-    /** Renvoie le nombre d'alertes envoyées. */
+    /**
+     * Renvoie le nombre d'alertes décidées. Si les notifications sont désactivées à ce moment-là,
+     * l'alerte est volontairement perdue : la prévenir des heures plus tard serait trompeur.
+     */
     suspend fun check(): Int {
         val favorites = app.db.favorites().list()
         val keys = PowerAlerts.watched(favorites)

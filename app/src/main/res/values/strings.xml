@@ -25,7 +25,9 @@
     <string name="speedtest_unavailable">Test indisponible pour le moment</string>
 
     <!-- Courant -->
-    <string name="power_here_on">Courant revenu à %1$s depuis %2$s</string>
+    <string name="power_here_on">Courant présent à %1$s depuis %2$s</string>
+    <string name="power_here_on_now">Courant présent à %1$s</string>
+    <string name="power_here_off_now">Courant coupé à %1$s</string>
     <string name="power_here_off">Courant coupé à %1$s depuis %2$s</string>
     <string name="power_here_unknown">Pas encore d\'info sur le courant à %1$s</string>
     <string name="notif_channel_power">Courant revenu</string>

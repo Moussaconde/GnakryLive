@@ -247,7 +247,10 @@ private fun PowerHereLine(p: PowerHere) {
     val s = p.status
     val (icon, text) = when {
         s == null -> "❔" to stringResource(R.string.power_here_unknown, p.quartier)
+        // Heure inconnue (since absent) : on n'affiche pas une date de 1970.
+        s.on && s.since <= 0 -> "💡" to stringResource(R.string.power_here_on_now, p.quartier)
         s.on -> "💡" to stringResource(R.string.power_here_on, p.quartier, formatSince(s.since))
+        s.since <= 0 -> "🕯️" to stringResource(R.string.power_here_off_now, p.quartier)
         else -> "🕯️" to stringResource(R.string.power_here_off, p.quartier, formatSince(s.since))
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().testTag("power-here")) {
