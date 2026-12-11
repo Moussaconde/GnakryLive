@@ -30,6 +30,8 @@ fun OsmMap(
     center: GeoPoint?,
     modifier: Modifier = Modifier,
     onReportClick: (Long) -> Unit = {},
+    /** Change de valeur à chaque appui sur « ma position » : la carte revient sur [center]. */
+    recenter: Int = 0,
 ) {
     val context = LocalContext.current
     val mapView = remember { createMapView(context, center) }
@@ -49,6 +51,10 @@ fun OsmMap(
             lifecycle.removeObserver(obs)
             mapView.onDetach()
         }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(recenter) {
+        if (recenter > 0) mapView.controller.animateTo(center ?: MapConfig.CONAKRY_CENTER, 14.5, 400L)
     }
 
     AndroidView(factory = { mapView }, modifier = modifier, update = {
@@ -99,7 +105,7 @@ private fun render(mapView: MapView, folder: FolderOverlay, marks: List<MapMark>
             folder.add(
                 Marker(mapView).apply {
                     position = GeoPoint(m.lat, m.lon)
-                    this.icon = EmojiIcons.get(mapView.context, icon)
+                    this.icon = PinIcons.get(mapView.context, icon, m.color)
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                     setInfoWindow(null)
                     setOnMarkerClickListener { _, _ ->
@@ -115,26 +121,41 @@ private fun render(mapView: MapView, folder: FolderOverlay, marks: List<MapMark>
 private fun withAlpha(color: Int, alpha: Int) = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 
 /**
- * Icônes emoji converties en images une seule fois puis réutilisées
- * (quelques Ko en mémoire, important sur les téléphones à 2 Go).
+ * Repères ronds (pastille de couleur, bord blanc, pictogramme blanc) dessinés une seule fois
+ * puis réutilisés : quelques Ko en mémoire, important sur les téléphones à 2 Go.
+ * Même pictogramme qu'à l'écran ; un code inconnu est dessiné tel quel (emoji).
  */
-private object EmojiIcons {
-    private val cache = HashMap<Pair<String, Float>, android.graphics.drawable.BitmapDrawable>()
+private object PinIcons {
+    private val cache = HashMap<Triple<String, Int, Float>, android.graphics.drawable.BitmapDrawable>()
 
     /** Une copie par marqueur (les limites d'un Drawable sont modifiées à chaque dessin). */
-    fun get(context: Context, emoji: String): android.graphics.drawable.Drawable =
-        cached(context, emoji).constantState?.newDrawable(context.resources) ?: cached(context, emoji)
+    fun get(context: Context, code: String, color: Int): android.graphics.drawable.Drawable =
+        cached(context, code, color).constantState?.newDrawable(context.resources) ?: cached(context, code, color)
 
-    private fun cached(context: Context, emoji: String) = cache.getOrPut(emoji to context.resources.displayMetrics.density) {
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 22f * context.resources.displayMetrics.density
-            textAlign = android.graphics.Paint.Align.CENTER
+    private fun cached(context: Context, code: String, color: Int) = cache.getOrPut(Triple(code, color, context.resources.displayMetrics.density)) {
+        val d = context.resources.displayMetrics.density
+        val size = (34 * d).toInt().coerceAtLeast(1)
+        val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bmp)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val r = size / 2f
+        paint.color = Color.WHITE
+        canvas.drawCircle(r, r, r, paint)
+        paint.color = color or 0xFF000000.toInt()
+        canvas.drawCircle(r, r, r - 2.5f * d, paint)
+        val glyph = com.gnakrylive.app.ui.theme.Glyph.forEmoji(code)
+        if (glyph != null) {
+            val path = androidx.core.graphics.PathParser.createPathFromPathData(glyph.path)
+            val scale = size * 0.58f / 24f
+            canvas.translate(r - 12f * scale, r - 12f * scale)
+            canvas.scale(scale, scale)
+            paint.color = Color.WHITE
+            canvas.drawPath(path, paint)
+        } else {
+            paint.textSize = 18f * d
+            paint.textAlign = android.graphics.Paint.Align.CENTER
+            canvas.drawText(code, r, r - (paint.descent() + paint.ascent()) / 2, paint)
         }
-        // Au moins 1 px : certains téléphones (ou les tests) mesurent 0 pour un emoji inconnu.
-        val w = paint.measureText(emoji).toInt().coerceAtLeast(1)
-        val h = (paint.descent() - paint.ascent()).toInt().coerceAtLeast(1)
-        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(bmp).drawText(emoji, w / 2f, -paint.ascent(), paint)
         android.graphics.drawable.BitmapDrawable(context.resources, bmp)
     }
 }

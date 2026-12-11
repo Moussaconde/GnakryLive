@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -48,6 +49,7 @@ class OnboardingScreenTest {
             Manifest.permission.POST_NOTIFICATIONS,
         )
         compose.setContent { OnboardingScreen(onDone = { done = true }) }
+        compose.onNodeWithTag("splash-start").performClick()
     }
 
     private fun pickQuartier(search: String, id: String) {
@@ -66,24 +68,25 @@ class OnboardingScreenTest {
 
     @Test
     fun fullOnboardingSavesEverything() {
-        compose.onNodeWithText("Étape 1 sur 4").assertExists()
-        compose.onNodeWithText("Continuer").performClick()
+        compose.onNodeWithText("1. Bienvenue").assertExists()
+        compose.onNodeWithTag("onboarding-next").performClick()
 
         // Quartier : impossible de continuer sans choisir.
-        compose.onNodeWithText("Continuer").assertIsNotEnabled()
+        compose.onNodeWithTag("onboarding-next").assertIsNotEnabled()
         pickQuartier("madina", "matam-madina")
-        compose.onNodeWithText("Continuer").assertIsEnabled().performClick()
+        compose.onNodeWithTag("onboarding-next").assertIsEnabled().performClick()
 
         // Favoris : la maison est pré-remplie, on ajoute le travail à Kipé.
         compose.onNodeWithText("Madina").assertExists()
         compose.onNodeWithTag("favorite-work").performClick()
         pickQuartier("kipe", "ratoma-kipe")
         compose.onNodeWithText("Kipé").assertExists()
-        compose.onNodeWithText("Continuer").performClick()
+        compose.onNodeWithTag("onboarding-next").performClick()
 
         // Mesure réseau refusée.
-        compose.onNodeWithTag("measure-switch").performClick()
-        compose.onNodeWithText("Commencer").performClick()
+        compose.onNodeWithTag("measure-later").performScrollTo().performClick()
+        compose.onNodeWithText("Tout est prêt !").assertExists()
+        compose.onNodeWithText("Explorer la carte").performClick()
         finishAndWait()
 
         assertTrue(app.settings.onboarded)
@@ -97,11 +100,12 @@ class OnboardingScreenTest {
 
     @Test
     fun consentSchedulesNetworkMeasure() {
-        compose.onNodeWithText("Continuer").performClick()
+        compose.onNodeWithTag("onboarding-next").performClick()
         pickQuartier("kipe", "ratoma-kipe")
-        compose.onNodeWithText("Continuer").performClick()
-        compose.onNodeWithText("Continuer").performClick()
-        compose.onNodeWithText("Commencer").performClick()
+        compose.onNodeWithTag("onboarding-next").performClick()
+        compose.onNodeWithTag("onboarding-next").performClick()
+        compose.onNodeWithTag("measure-accept").performScrollTo().performClick()
+        compose.onNodeWithText("Explorer la carte").performClick()
         finishAndWait()
 
         assertTrue(app.settings.networkMeasureConsent)
@@ -111,9 +115,12 @@ class OnboardingScreenTest {
 
     @Test
     fun backButtonReturnsToPreviousStep() {
-        compose.onNodeWithText("Continuer").performClick()
-        compose.onNodeWithText("Étape 2 sur 4").assertExists()
-        compose.onNodeWithText("Retour").performClick()
-        compose.onNodeWithText("Étape 1 sur 4").assertExists()
+        compose.onNodeWithTag("onboarding-next").performClick()
+        compose.onNodeWithText("2. Localisation").assertExists()
+        compose.onNodeWithTag("back").performClick()
+        compose.onNodeWithText("1. Bienvenue").assertExists()
+        // Retour depuis la première étape : l'écran de présentation.
+        compose.onNodeWithTag("back").performClick()
+        compose.onNodeWithTag("splash").assertExists()
     }
 }

@@ -36,7 +36,7 @@ class VoteFlowTest {
         """
         app.settings.votedReports = emptyList()
         vm = MapViewModel(app)
-        compose.setContent { MapScreen(vm) }
+        compose.setContent { com.gnakrylive.app.ui.AppShell({}, vm, com.gnakrylive.app.ui.Tab.TRAFFIC) }
     }
 
     private fun votes() = runBlocking { app.db.outbox().votes() }

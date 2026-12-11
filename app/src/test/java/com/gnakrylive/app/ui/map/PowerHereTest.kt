@@ -29,7 +29,7 @@ class PowerHereTest {
         app.settings.quartier = q.id
         app.settings.mapLayers = MapLayers().select(Layer.POWER).encode()
         app.settings.lastLiveStateJson = """{"power":{$powerJson}}""".replace("QID", q.id)
-        compose.setContent { MapScreen(MapViewModel(app)) }
+        compose.setContent { com.gnakrylive.app.ui.AppShell({}, MapViewModel(app), com.gnakrylive.app.ui.Tab.POWER) }
     }
 
     @Test
@@ -57,7 +57,7 @@ class PowerHereTest {
         app.settings.quartier = q.nom
         app.settings.mapLayers = MapLayers().select(Layer.POWER).encode()
         app.settings.lastLiveStateJson = """{"power":{"${q.nom}":{"s":"off","since":1796900000}}}"""
-        compose.setContent { MapScreen(MapViewModel(app)) }
+        compose.setContent { com.gnakrylive.app.ui.AppShell({}, MapViewModel(app), com.gnakrylive.app.ui.Tab.POWER) }
         compose.onNodeWithText("Courant coupé à ${q.nom} depuis", substring = true).assertExists()
     }
 

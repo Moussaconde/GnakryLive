@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -51,34 +52,40 @@ class JourneyTest {
     @Test
     fun newUserJourney() {
         // 1. Première ouverture : quartier Kipé, maison pré-remplie, mesure acceptée.
-        compose.onNodeWithText("Continuer").performClick()
+        compose.onNodeWithTag("splash-start").performClick()
+        compose.onNodeWithTag("onboarding-next").performClick()
         compose.onNodeWithTag("quartier-search").performTextInput("kipe")
         compose.onNodeWithTag("quartier-list").performScrollToNode(hasTestTag("quartier-ratoma-kipe"))
         compose.onNodeWithTag("quartier-ratoma-kipe").performClick()
-        compose.onNodeWithText("Continuer").performClick()
-        compose.onNodeWithText("Continuer").performClick()
-        compose.onNodeWithText("Commencer").performClick()
+        compose.onNodeWithTag("onboarding-next").performClick()
+        compose.onNodeWithTag("onboarding-next").performClick()
+        compose.onNodeWithTag("measure-accept").performScrollTo().performClick()
+        compose.onNodeWithTag("onboarding-next").performClick()
 
-        // 2. Carte avec ses 3 couches.
+        // 2. Accueil : mon quartier, 3 tuiles, la carte.
         waitForTag("map")
-        compose.onNodeWithTag("layer-traffic").assertExists()
+        compose.onNodeWithTag("tile-traffic").assertExists()
 
         // 3. Courant coupé en un geste : gardé en file d'attente (pas de serveur pendant le test).
-        compose.onNodeWithTag("layer-power").performClick()
+        compose.onNodeWithTag("tab-power").performClick()
+        compose.onNodeWithTag("report-open").performClick()
         compose.onNodeWithTag("report-power_off").performClick()
         waitFor("1 en attente d'envoi")
 
         // 4. Test de débit : indisponible sans serveur de test, mais l'appli répond.
-        compose.onNodeWithTag("layer-network").performClick()
+        compose.onNodeWithTag("tab-network").performClick()
+        compose.onNodeWithTag("speedtest-open").performClick()
         waitForTag("speedtest")
         compose.onNodeWithTag("speedtest").performClick()
         waitForTag("speedtest-result")
 
-        // 5. ⚙️ Mes lieux puis retour sans rien changer.
+        // 5. Mon quartier et mes lieux depuis l'accueil, puis retour sans rien changer.
+        compose.onNodeWithTag("tab-home").performClick()
         compose.onNodeWithTag("edit-places").performClick()
-        waitFor("Étape 1 sur 3")
-        compose.onNodeWithText("Retour").performClick()
+        waitFor("2. Localisation")
+        compose.onNodeWithTag("back").performClick()
         waitForTag("map")
+        compose.onNodeWithTag("tab-power").performClick()
         compose.onNodeWithText("1 en attente d'envoi").assertExists()
     }
 }

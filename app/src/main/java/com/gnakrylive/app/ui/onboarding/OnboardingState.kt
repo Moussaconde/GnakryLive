@@ -4,7 +4,7 @@ import com.gnakrylive.app.domain.FavoriteKind
 
 /**
  * État de la première ouverture, sans dépendance Android (testé unitairement).
- * Étapes : bienvenue (langue) -> quartier -> favoris -> mesure réseau.
+ * Étapes : bienvenue -> quartier -> favoris -> mesure réseau -> « c'est parti » (pas en modification).
  */
 data class OnboardingState(
     val step: Step = Step.WELCOME,
@@ -16,7 +16,7 @@ data class OnboardingState(
     /** Modification depuis la carte : on commence au quartier et on ne revient pas à la bienvenue. */
     val editing: Boolean = false,
 ) {
-    enum class Step { WELCOME, QUARTIER, FAVORITES, MEASURE }
+    enum class Step { WELCOME, QUARTIER, FAVORITES, MEASURE, DONE }
 
     val canContinue: Boolean
         get() = when (step) {
@@ -25,7 +25,10 @@ data class OnboardingState(
             else -> true
         }
 
-    val isLast: Boolean get() = step == Step.MEASURE
+    val isLast: Boolean get() = step == lastStep
+
+    /** En modification, on enregistre dès la mesure réseau (pas d'écran « c'est parti »). */
+    val lastStep: Step get() = if (editing) Step.MEASURE else Step.DONE
 
     fun next(): OnboardingState {
         if (!canContinue || isLast) return this
@@ -44,7 +47,7 @@ data class OnboardingState(
 
     /** Numéro d'étape affiché (1..[stepCount]). */
     val stepNumber: Int get() = step.ordinal - firstStep.ordinal + 1
-    val stepCount: Int get() = Step.entries.size - firstStep.ordinal
+    val stepCount: Int get() = lastStep.ordinal - firstStep.ordinal + 1
 
     fun back(): OnboardingState = if (!canGoBack) this else copy(step = Step.entries[step.ordinal - 1])
 

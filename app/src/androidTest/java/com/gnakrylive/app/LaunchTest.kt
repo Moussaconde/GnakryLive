@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -29,7 +30,8 @@ class LaunchTest {
 
     @Test
     fun appStartsOnWelcomeScreen() {
-        compose.onNodeWithText("Continuer").assertExists()
-        compose.onNodeWithText("📍 Bienvenue").assertIsDisplayed()
+        compose.onNodeWithText("Commencer").assertIsDisplayed()
+        compose.onNodeWithText("Commencer").performClick()
+        compose.onNodeWithText("1. Bienvenue").assertIsDisplayed()
     }
 }

@@ -65,7 +65,8 @@ class OnboardingStateTest {
 
     @Test
     fun lastStepAndBackBounds() {
-        val last = OnboardingState(step = Step.MEASURE)
+        assertEquals(Step.DONE, OnboardingState(step = Step.MEASURE).next().step)
+        val last = OnboardingState(step = Step.DONE)
         assertTrue(last.isLast)
         assertEquals(last, last.next())
         assertEquals(OnboardingState(), OnboardingState().back())
@@ -88,16 +89,17 @@ class OnboardingStateTest {
         val last = s.next().next()
         assertEquals(OnboardingState.Step.MEASURE, last.step)
         assertEquals(3, last.stepNumber)
+        assertTrue(last.isLast)
         assertEquals(true, last.editing)
         // Les lieux enregistrés sont gardés tels quels (pas de pré-remplissage par-dessus).
         assertEquals(mapOf(FavoriteKind.HOME to "a", FavoriteKind.WORK to "b"), s.next().favorites)
     }
 
     @Test
-    fun firstOpenNumbersFourSteps() {
+    fun firstOpenNumbersFiveSteps() {
         val s = OnboardingState()
         assertEquals(1, s.stepNumber)
-        assertEquals(4, s.stepCount)
+        assertEquals(5, s.stepCount)
         assertEquals(false, s.canGoBack)
     }
 }
