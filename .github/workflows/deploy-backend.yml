@@ -30,7 +30,7 @@ jobs:
           [ -n "$PROJECT_REF" ] || missing="$missing variable SUPABASE_PROJECT_REF,"
           if [ -n "$missing" ]; then echo "::error::Il manque :$missing (voir backend/README.md)"; exit 1; fi
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           version: 3.6.0  # version fixée : les options changent d'une version majeure à l'autre
 
